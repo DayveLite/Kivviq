@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15
+    container_name: kivviq-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kivviq}
+      POSTGRES_USER: ${POSTGRES_USER:-kivviq_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kivviq_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kivviq_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kivviq-network
+
+  # Backend will be added later
+  # Frontend will be added later
+
+volumes:
+  postgres_data:
+
+networks:
+  kivviq-network:
+    driver: bridge
