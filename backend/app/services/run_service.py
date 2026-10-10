@@ -1,12 +1,9 @@
 """
 Run service — business logic for runs
-
-API routes are thin. All logic lives here.
 """
 
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime
 from typing import Optional, List
 
 from sqlalchemy.orm import Session
@@ -23,24 +20,18 @@ class RunService:
         api_key: str,
         metadata: Optional[dict] = None
     ) -> Run:
-        """
-        Create a new run.
-        Sets status to 'running' and records start time.
-        """
         run = Run(
             id=uuid.uuid4(),
             name=name,
             api_key=api_key,
             status="running",
             run_metadata=metadata or {},
-            started_at = datetime.now(timezone.utc),
-            created_at = datetime.now(timezone.utc)
+            started_at=datetime.utcnow(),
+            created_at=datetime.utcnow()
         )
-
         db.add(run)
         db.commit()
         db.refresh(run)
-
         return run
 
     @staticmethod
@@ -50,10 +41,6 @@ class RunService:
         skip: int = 0,
         limit: int = 50
     ) -> List[Run]:
-        """
-        List all runs for a given API key.
-        Ordered by most recent first.
-        """
         return (
             db.query(Run)
             .filter(Run.api_key == api_key)
@@ -64,16 +51,33 @@ class RunService:
         )
 
     @staticmethod
-    def count_runs(db: Session, api_key: str) -> int:
-        """
-        Count total runs for a given API key.
-        Used for pagination.
-        """
+    def get_runs_by_keys(
+        db: Session,
+        api_keys: List[str],
+        skip: int = 0,
+        limit: int = 50
+    ) -> List[Run]:
+        """List runs matching any of the given API keys."""
+        if not api_keys:
+            return []
         return (
             db.query(Run)
-            .filter(Run.api_key == api_key)
-            .count()
+            .filter(Run.api_key.in_(api_keys))
+            .order_by(Run.created_at.desc())
+            .offset(skip)
+            .limit(limit)
+            .all()
         )
+
+    @staticmethod
+    def count_runs_by_keys(db: Session, api_keys: List[str]) -> int:
+        if not api_keys:
+            return 0
+        return db.query(Run).filter(Run.api_key.in_(api_keys)).count()
+
+    @staticmethod
+    def count_runs(db: Session, api_key: str) -> int:
+        return db.query(Run).filter(Run.api_key == api_key).count()
 
     @staticmethod
     def get_run(
@@ -81,21 +85,32 @@ class RunService:
         run_id: str,
         api_key: str
     ) -> Optional[Run]:
-        """
-        Get a single run by ID.
-        Scoped to the API key for security.
-        """
         try:
             run_uuid = uuid.UUID(str(run_id))
         except ValueError:
             return None
-
         return (
             db.query(Run)
-            .filter(
-                Run.id == run_uuid,
-                Run.api_key == api_key
-            )
+            .filter(Run.id == run_uuid, Run.api_key == api_key)
+            .first()
+        )
+
+    @staticmethod
+    def get_run_by_keys(
+        db: Session,
+        run_id: str,
+        api_keys: List[str]
+    ) -> Optional[Run]:
+        """Get a single run belonging to any of the given API keys."""
+        try:
+            run_uuid = uuid.UUID(str(run_id))
+        except ValueError:
+            return None
+        if not api_keys:
+            return None
+        return (
+            db.query(Run)
+            .filter(Run.id == run_uuid, Run.api_key.in_(api_keys))
             .first()
         )
 
@@ -107,10 +122,6 @@ class RunService:
         status: str,
         error_message: Optional[str] = None
     ) -> Optional[Run]:
-        """
-        End a run by updating status and ended_at.
-        Used by PATCH /runs/{run_id}
-        """
         try:
             run_uuid = uuid.UUID(str(run_id))
         except ValueError:
@@ -118,21 +129,45 @@ class RunService:
 
         run = (
             db.query(Run)
-            .filter(
-                Run.id == run_uuid,
-                Run.api_key == api_key
-            )
+            .filter(Run.id == run_uuid, Run.api_key == api_key)
             .first()
         )
-
         if not run:
             return None
 
         run.status = status
-        run.ended_at = datetime.now(timezone.utc)
+        run.ended_at = datetime.utcnow()
         run.error_message = error_message
-
         db.commit()
         db.refresh(run)
+        return run
 
+    @staticmethod
+    def update_run_by_keys(
+        db: Session,
+        run_id: str,
+        api_keys: List[str],
+        status: str,
+        error_message: Optional[str] = None
+    ) -> Optional[Run]:
+        try:
+            run_uuid = uuid.UUID(str(run_id))
+        except ValueError:
+            return None
+        if not api_keys:
+            return None
+
+        run = (
+            db.query(Run)
+            .filter(Run.id == run_uuid, Run.api_key.in_(api_keys))
+            .first()
+        )
+        if not run:
+            return None
+
+        run.status = status
+        run.ended_at = datetime.utcnow()
+        run.error_message = error_message
+        db.commit()
+        db.refresh(run)
         return run

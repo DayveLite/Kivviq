@@ -1,4 +1,4 @@
-"""
+﻿"""
 Alembic environment configuration
 """
 
@@ -23,6 +23,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.db.base import Base
 from app.models.run import Run
 from app.models.event import Event
+from app.models.user import User
+from app.models.api_key import APIKey
 
 # Alembic Config object
 config = context.config

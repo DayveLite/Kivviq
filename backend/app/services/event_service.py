@@ -5,8 +5,7 @@ API routes are thin. All logic lives here.
 """
 
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime
 from typing import Optional, List
 
 from sqlalchemy.orm import Session
@@ -40,7 +39,7 @@ class EventService:
             type=event_type,
             name=name,
             payload=payload or {},
-            timestamp = datetime.now(timezone.utc)
+            timestamp=datetime.utcnow()
         )
 
         db.add(event)

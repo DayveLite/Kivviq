@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import DEBUG
-from app.api.v1 import runs, events
+from app.api.v1 import runs, events, auth, keys   # ← add auth, keys
 
 # Create app
 app = FastAPI(
@@ -26,7 +26,9 @@ app.add_middleware(
 )
 
 # Register routers
-app.include_router(runs.router,   prefix="/api/v1", tags=["runs"])
+app.include_router(auth.router,  prefix="/api/v1", tags=["auth"])   # ← add this
+app.include_router(keys.router,  prefix="/api/v1", tags=["keys"])   # ← add this
+app.include_router(runs.router,  prefix="/api/v1", tags=["runs"])
 app.include_router(events.router, prefix="/api/v1", tags=["events"])
 
 

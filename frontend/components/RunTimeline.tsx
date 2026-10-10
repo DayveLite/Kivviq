@@ -11,7 +11,7 @@ interface RunTimelineProps {
 
 export function RunTimeline({ run }: RunTimelineProps) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 rounded-3xl border border-brand-border bg-brand-surface/85 p-6 shadow-panel backdrop-blur-xl">
       <RunHeader run={run} />
 
       {run.summary && <RunStats summary={run.summary} />}
@@ -59,20 +59,20 @@ function RunHeader({ run }: { run: RunDetail }) {
   const model = run.run_metadata?.model as string | undefined;
 
   return (
-    <div className="bg-white border border-stone-200 rounded-lg p-6">
+    <div className="rounded-3xl border border-brand-border bg-[#0C0D11] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold text-stone-900 truncate">
+          <h1 className="truncate text-xl font-semibold text-white">
             {run.name}
           </h1>
-          <p className="text-xs text-stone-400 font-mono mt-1 truncate">
+          <p className="mt-1 truncate font-mono text-xs text-brand-muted">
             {run.id}
           </p>
         </div>
         <StatusBadge status={run.status} />
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-x-8 gap-y-3">
+      <div className="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-zinc-300">
         <MetaItem label="Started" value={formatDateTime(run.started_at)} mono />
 
         {run.ended_at && (
@@ -102,9 +102,9 @@ function MetaItem({
 }) {
   return (
     <div>
-      <p className="text-xs text-stone-400 mb-0.5">{label}</p>
+      <p className="mb-0.5 text-xs uppercase tracking-[0.18em] text-brand-muted">{label}</p>
       <p
-        className={`text-sm text-stone-700 ${mono ? 'font-mono text-xs' : ''}`}
+        className={`text-sm text-zinc-200 ${mono ? 'font-mono text-xs' : ''}`}
       >
         {value}
       </p>
@@ -142,17 +142,15 @@ function RunStats({ summary }: { summary: RunSummaryType }) {
       {stats.map((stat) => (
         <div
           key={stat.label}
-          className="bg-white border border-stone-200 rounded-lg p-4 text-center"
+          className="rounded-2xl border border-brand-border bg-[#121318] p-4 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition hover:border-orange-600/40 hover:bg-[#17191F]"
         >
           <p
-            className={`
-              text-lg font-semibold font-mono
-              ${stat.highlight ? 'text-red-600' : 'text-stone-900'}
-            `}
+            className={`text-lg font-semibold font-mono ${stat.highlight ? 'text-red-300' : 'text-white'
+              }`}
           >
             {stat.value}
           </p>
-          <p className="text-xs text-stone-400 mt-0.5">{stat.label}</p>
+          <p className="mt-0.5 text-xs uppercase tracking-[0.18em] text-brand-muted">{stat.label}</p>
         </div>
       ))}
     </div>

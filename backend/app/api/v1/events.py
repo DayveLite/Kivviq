@@ -1,13 +1,8 @@
-"""
-Events API endpoints
-
-POST /api/v1/runs/{run_id}/events    Log an event
-"""
-
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from typing import List
 
-from app.api.deps import get_db, get_api_key
+from app.api.deps import get_db, resolve_api_keys
 from app.schemas.event import EventCreate, EventCreateResponse
 from app.services.event_service import EventService
 from app.services.run_service import RunService
@@ -19,21 +14,14 @@ router = APIRouter()
 def create_event(
     run_id: str,
     body: EventCreate,
-    api_key: str = Depends(get_api_key),
+    api_keys: List[str] = Depends(resolve_api_keys),
     db: Session = Depends(get_db)
 ):
-    """
-    Log an event inside a run.
-
-    SDK calls this automatically for:
-    - LLM calls (OpenAI, Anthropic)
-    - Tool calls
-    - User input
-    - Output
-    - Errors
-    """
-    # Verify run exists and belongs to this API key
-    run = RunService.get_run(db=db, run_id=run_id, api_key=api_key)
+    run = RunService.get_run_by_keys(
+        db=db,
+        run_id=run_id,
+        api_keys=api_keys
+    )
 
     if not run:
         raise HTTPException(

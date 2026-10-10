@@ -1,0 +1,24 @@
+version: '3.8'
+
+# ─────────────────────────────────────────
+# Kivviq Production Overrides
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# ─────────────────────────────────────────
+
+services:
+
+  db:
+    restart: always
+    volumes:
+      - postgres_data_prod:/var/lib/postgresql/data
+
+  backend:
+    restart: always
+    environment:
+      ENV: production
+
+  frontend:
+    restart: always
+
+volumes:
+  postgres_data_prod:

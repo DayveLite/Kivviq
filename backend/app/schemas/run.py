@@ -3,7 +3,7 @@ Pydantic schemas for Run
 """
 
 from pydantic import BaseModel, ConfigDict
-from typing import Optional, List, Literal
+from typing import Optional, List
 from datetime import datetime
 from uuid import UUID
 
@@ -20,9 +20,9 @@ class RunCreate(BaseModel):
 class RunUpdate(BaseModel):
     """
     Request body for PATCH /api/v1/runs/{run_id}
-    Pydantic validates status before reaching route handler.
+    SDK sends: { "status": "success", "error_message": null }
     """
-    status: Literal["success", "error"]
+    status: str
     error_message: Optional[str] = None
 
 

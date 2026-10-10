@@ -18,7 +18,7 @@ interface RunsListProps {
 export function RunsList({ runs, loading, error }: RunsListProps) {
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-16 text-sm text-stone-400">
+      <div className="rounded-3xl border border-brand-border bg-brand-surface/80 p-8 text-center text-sm text-brand-muted shadow-panel">
         Loading runs...
       </div>
     );
@@ -26,12 +26,12 @@ export function RunsList({ runs, loading, error }: RunsListProps) {
 
   if (error) {
     return (
-      <div className="m-4 rounded-lg border border-red-200 bg-red-50 p-4">
-        <p className="text-sm font-semibold text-red-700">
+      <div className="m-4 rounded-3xl border border-red-500/25 bg-red-500/10 p-5 shadow-panel">
+        <p className="text-sm font-semibold text-red-300">
           Could not load runs
         </p>
-        <p className="text-sm text-red-600 mt-1">{error}</p>
-        <p className="text-xs text-red-400 mt-2">
+        <p className="mt-1 text-sm text-red-200">{error}</p>
+        <p className="mt-2 text-xs text-red-300/70">
           Make sure the backend is running on port 8000.
         </p>
       </div>
@@ -46,14 +46,14 @@ export function RunsList({ runs, loading, error }: RunsListProps) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-stone-200 bg-stone-50">
+          <tr className="border-b border-brand-border bg-[#131319]/95">
             {['Agent', 'Status', 'Duration', 'Environment', 'Started'].map(
               (col) => (
                 <th
                   key={col}
                   className="
                     px-6 py-3 text-left text-xs font-semibold
-                    text-stone-500 uppercase tracking-wider
+                    uppercase tracking-wider text-brand-muted
                   "
                 >
                   {col}
@@ -62,7 +62,7 @@ export function RunsList({ runs, loading, error }: RunsListProps) {
             )}
           </tr>
         </thead>
-        <tbody className="divide-y divide-stone-100">
+        <tbody className="divide-y divide-brand-border">
           {runs.map((run) => (
             <RunRow key={run.id} run={run} />
           ))}
@@ -76,45 +76,40 @@ function RunRow({ run }: { run: Run }) {
   const router = useRouter();
   const duration = calcDurationMs(run.started_at, run.ended_at);
   const environment =
-    (run.run_metadata?.environment as string | undefined) ?? '—';
+    (run.run_metadata?.environment as string | undefined) ?? '-';
 
   return (
     <tr
       onClick={() => router.push(`/runs/${run.id}`)}
-      className="hover:bg-stone-50 cursor-pointer transition-colors"
+      className="cursor-pointer transition duration-200 hover:bg-brand-elevated/80 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
     >
-      {/* Agent name + ID */}
       <td className="px-6 py-4">
-        <p className="font-medium text-stone-900">{run.name}</p>
-        <p className="text-xs text-stone-400 font-mono mt-0.5 truncate max-w-xs">
+        <p className="font-medium text-white">{run.name}</p>
+        <p className="mt-0.5 max-w-xs truncate font-mono text-xs text-brand-faint">
           {run.id}
         </p>
       </td>
 
-      {/* Status */}
       <td className="px-6 py-4">
         <StatusBadge status={run.status} size="sm" />
         {run.error_message && (
-          <p className="text-xs text-red-500 mt-1 max-w-xs truncate">
+          <p className="mt-1 max-w-xs truncate text-xs text-red-300">
             {run.error_message}
           </p>
         )}
       </td>
 
-      {/* Duration */}
-      <td className="px-6 py-4 text-stone-600 font-mono text-xs">
+      <td className="px-6 py-4 font-mono text-xs text-zinc-300">
         {formatDuration(duration)}
       </td>
 
-      {/* Environment */}
       <td className="px-6 py-4">
-        <span className="text-xs font-mono bg-stone-100 text-stone-500 px-2 py-0.5 rounded">
+        <span className="rounded-md border border-brand-border bg-brand-elevated px-2 py-0.5 font-mono text-xs text-brand-muted">
           {environment}
         </span>
       </td>
 
-      {/* Started */}
-      <td className="px-6 py-4 text-stone-500 text-xs">
+      <td className="px-6 py-4 text-xs text-brand-muted">
         {formatDateTime(run.created_at)}
       </td>
     </tr>
@@ -123,23 +118,22 @@ function RunRow({ run }: { run: Run }) {
 
 function EmptyState() {
   return (
-    <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
-      <div className="w-12 h-12 rounded-full bg-orange-50 flex items-center justify-center mb-4">
-        <span className="text-orange-400 text-xl">↳</span>
+    <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-orange-600/25 bg-orange-600/10">
+        <span className="font-mono text-xl text-orange-400">R</span>
       </div>
 
-      <h3 className="text-stone-800 font-semibold mb-1">No runs yet</h3>
-      <p className="text-stone-500 text-sm max-w-sm mb-6">
-        Instrument your agent with the Kivviq SDK and run it to see
-        traces here.
+      <h3 className="mb-1 font-semibold text-white">No runs yet</h3>
+      <p className="mb-6 max-w-sm text-sm text-brand-muted">
+        Instrument your agent with the Kivviq SDK and run it to see traces here.
       </p>
 
-      <div className="bg-stone-900 rounded-lg p-5 text-left max-w-sm w-full">
-        <p className="text-stone-400 text-xs mb-3 font-mono">
+      <div className="w-full max-w-sm rounded-2xl border border-brand-border bg-[#0D0D10] p-5 text-left">
+        <p className="mb-3 font-mono text-xs text-brand-muted">
           Quick start
         </p>
-        <pre className="text-green-400 text-xs font-mono leading-relaxed">
-{`from kivviq import Kivviq
+        <pre className="font-mono text-xs leading-relaxed text-green-300">
+          {`from kivviq import Kivviq
 
 kivviq = Kivviq(api_key="your-key")
 
