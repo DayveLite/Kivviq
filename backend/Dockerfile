@@ -23,7 +23,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Expose port
-EXPOSE 8000
+# Listen on the platform-assigned port
+EXPOSE 3000
 
-# Run database migrations then start server
-CMD alembic upgrade head && python main.py
+# Run migrations and start FastAPI
+CMD ["sh", "-c", "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port ${PORT:-3000}"]
