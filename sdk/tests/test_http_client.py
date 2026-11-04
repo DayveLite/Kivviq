@@ -143,3 +143,48 @@ class TestGet:
             result = client.get("/api/v1/runs")
 
         assert result is None
+
+
+class TestProductionSafeguards:
+
+    def test_post_is_not_retried(self, client):
+        """POST must execute only once, even after a timeout."""
+        with patch.object(
+            client.session,
+            "post",
+            side_effect=requests.exceptions.Timeout
+        ) as mock_post:
+            result = client.post(
+                "/api/v1/runs",
+                {"name": "test"}
+            )
+
+        assert result is None
+        assert mock_post.call_count == 1
+
+    def test_get_retries_transient_failure(self, client):
+        """GET should retry a transient connection failure."""
+        mock_response = MagicMock()
+        mock_response.json.return_value = {"runs": [], "total": 0}
+        mock_response.raise_for_status.return_value = None
+
+        with patch.object(
+            client.session,
+            "get",
+            side_effect=[
+                requests.exceptions.ConnectionError,
+                mock_response
+            ]
+        ) as mock_get:
+            with patch("kivviq.http_client.time.sleep"):
+                result = client.get("/api/v1/runs")
+
+        assert result == {"runs": [], "total": 0}
+        assert mock_get.call_count == 2
+
+    def test_repr_redacts_api_key(self, client):
+        """API keys must never appear in object representations."""
+        representation = repr(client)
+
+        assert "kvq_test_123" not in representation
+        assert "[REDACTED]" in representation

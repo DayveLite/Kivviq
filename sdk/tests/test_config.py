@@ -8,9 +8,8 @@ import kivviq.config as config
 
 class TestConfigDefaults:
 
-    def test_default_backend_url_is_localhost(self):
-        assert "localhost" in config.DEFAULT_BACKEND_URL
-        assert "8000" in config.DEFAULT_BACKEND_URL
+    def test_default_backend_url_uses_production_backend(self):
+        assert config.DEFAULT_BACKEND_URL == "https://kivviq.ethiodeploy.app"
 
     def test_default_backend_url_has_http(self):
         assert config.DEFAULT_BACKEND_URL.startswith("http")

@@ -28,6 +28,7 @@ from functools import wraps
 
 from kivviq._state import get_default_client
 from kivviq.integrations import install_hooks, uninstall_hooks
+from kivviq.config import DEFAULT_BACKEND_URL
 
 logger = logging.getLogger("kivviq")
 
@@ -50,7 +51,7 @@ def _resolve_client():
     api_key = os.getenv("KIVVIQ_API_KEY")
     if api_key:
         from kivviq.client import Kivviq  # Lazy import: avoid circular
-        backend_url = os.getenv("KIVVIQ_BACKEND_URL", "http://localhost:8000")
+        backend_url = os.getenv("KIVVIQ_BACKEND_URL", DEFAULT_BACKEND_URL)
         return Kivviq(api_key=api_key, backend_url=backend_url)
 
     logger.debug(

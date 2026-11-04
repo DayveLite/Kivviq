@@ -166,9 +166,14 @@ class Kivviq:
 
         return wrapper
 
+    def close(self):
+        """Close the underlying HTTP session."""
+        self._http.close()
+    
     def __repr__(self):
         return (
             f"<Kivviq "
-            f"api_key={self.api_key[:8]}... "
+            f"api_key=[REDACTED] "
             f"backend={self.backend_url}>"
         )
+

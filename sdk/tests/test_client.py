@@ -56,7 +56,7 @@ class TestInit:
     def test_init_default_backend_url(self):
         with patch("kivviq.client.KivviqHTTPClient"):
             client = Kivviq(api_key="kvq_test_123")
-        assert client.backend_url == "http://localhost:8000"
+        assert client.backend_url == "https://kivviq.ethiodeploy.app"  # Default backend URL
 
     def test_init_custom_backend_url(self):
         with patch("kivviq.client.KivviqHTTPClient"):
