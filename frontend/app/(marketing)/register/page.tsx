@@ -137,7 +137,7 @@ export default function RegisterPage() {
             </form>
 
             <p className="mt-3 text-center text-xs text-slate-400">
-              A default API key is created automatically.
+              {/* A default API key is created automatically. */}
             </p>
 
             <p className="mt-5 text-center text-sm text-slate-500">

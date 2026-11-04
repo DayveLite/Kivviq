@@ -24,10 +24,9 @@ setup(
     description="Execution observability for AI agents",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    author="Founder",
-    author_email="your@email.com",
-    url="https://github.com/yourusername/kivviq",
-    packages=find_packages(),
+    author="David Adebiyi Adewale",
+    author_email="adebiyidavid595@gmail.com",
+    packages=find_packages(exclude=["tests", "tests.*"]),
     python_requires=">=3.9",
     install_requires=[
         "requests>=2.31.0",
@@ -48,7 +47,6 @@ setup(
     classifiers=[
         "Development Status :: 3 - Alpha",
         "Intended Audience :: Developers",
-        "License :: OSI Approved :: MIT License",
         "Programming Language :: Python :: 3.9",
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",

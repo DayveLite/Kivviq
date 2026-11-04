@@ -2,91 +2,98 @@
 
 Python SDK for Kivviq — execution observability for AI agents.
 
----
+Kivviq helps developers see what happens inside their AI agents by capturing and tracing agent executions.
 
 ## Installation
+
+Install the SDK:
 
 ```bash
 pip install kivviq
 ```
 
-With OpenAI auto-instrumentation:
+For OpenAI auto-instrumentation:
 
 ```bash
 pip install "kivviq[openai]"
 ```
-
----
 
 ## Quick Start
 
 ```python
 from kivviq import Kivviq
 
-# Initialize
-kivviq = Kivviq(api_key="kvq_your_key_here")
+# Initialize Kivviq
+kivviq = Kivviq(api_key="YOUR_KIVVIQ_API_KEY")
 
-# Trace any function
+# Trace your agent
 @kivviq.trace
 def my_agent():
-    # Your agent code
-    response = openai_client.chat.completions.create(
-        model="gpt-4",
-        messages=[{"role": "user", "content": "Hello"}]
-    )
-    return response.choices[0].message.content
+    # Your agent logic goes here
+    return "Hello from my AI agent!"
 
-# Run it — Kivviq captures everything automatically
-my_agent()
+# Execute your agent
+result = my_agent()
+
+print(result)
+
+# Close the SDK connection
+kivviq.close()
 ```
 
-Open http://localhost:3000 to see the trace.
-
----
+Replace `YOUR_KIVVIQ_API_KEY` with your actual API key.
 
 ## Configuration
 
-| Parameter | Description | Default |
-|-----------|-------------|---------|
-| `api_key` | Your Kivviq API key | `KIVVIQ_API_KEY` env var |
-| `backend_url` | Kivviq backend URL | `http://localhost:8000` |
+Kivviq supports the following configuration options:
 
----
+| Parameter | Description | Default |
+|---|---|---|
+| `api_key` | Your Kivviq API key | `KIVVIQ_API_KEY` environment variable |
+| `backend_url` | Kivviq backend URL | `https://kivviq.ethiodeploy.app` |
+
+You can also configure these using environment variables:
+
+```env
+KIVVIQ_API_KEY=your_api_key
+KIVVIQ_BACKEND_URL=https://kivviq.ethiodeploy.app
+```
+
+The SDK automatically loads environment variables from a `.env` file when available.
 
 ## What Gets Captured
 
+Kivviq captures execution information including:
+
 - Run start and end times
 - Run duration
-- Final status (success or error)
+- Execution status (success or error)
 - Error messages and types
-- OpenAI calls (model, tokens, latency, response)
-- Any events you log manually
-
----
+- OpenAI calls, when OpenAI instrumentation is enabled
+- Events logged manually through the SDK
 
 ## Event Types
+
+Kivviq supports the following event types:
 
 ```python
 from kivviq.event import EventType
 
-EventType.LLM_CALL    # Language model was called
-EventType.TOOL_CALL   # External tool was invoked
-EventType.USER_INPUT  # Input from user
-EventType.OUTPUT      # Agent response
-EventType.ERROR       # Something went wrong
+EventType.LLM_CALL
+EventType.TOOL_CALL
+EventType.USER_INPUT
+EventType.OUTPUT
+EventType.ERROR
 ```
 
----
+## Reliability
 
-## Safety Guarantees
-
-- If the backend is unreachable, your agent still runs
-- Exceptions are never swallowed — always re-raised
-- SDK retries failed requests once before giving up
-- Hooks are always cleaned up (even on exception)
-
----
+- Your agent continues running if the Kivviq backend is unreachable.
+- Exceptions from your agent are re-raised rather than swallowed.
+- Selected GET and PATCH requests retry transient failures once.
+- POST requests are not automatically retried.
+- Instrumentation hooks are cleaned up after execution.
 
 ## Full Documentation
 
-See [docs/SDK.md](../docs/SDK.md) for complete reference.
+See the [SDK documentation](../docs/SDK.md) for the complete reference.

@@ -1,15 +1,17 @@
-"""
-HTTP client for communicating with Kivviq backend.
 
-Critical rules:
-1. NEVER raise exceptions — developer code must always run.
-2. Retry once before giving up.
-3. Return None on all failures.
+"""
+HTTP client for communicating with the Kivviq backend.
+
+Rules:
+1. Never propagate HTTP or network exceptions to developer code.
+2. Never automatically retry POST requests.
+3. Retry GET and PATCH only for transient failures.
+4. Return None when a request fails.
 """
 
-import time
 import logging
-from typing import Optional, Dict, Any
+import time
+from typing import Optional, Dict, Any, Tuple
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -25,21 +27,11 @@ logger = logging.getLogger("kivviq")
 
 
 class KivviqHTTPClient:
-    """
-    Thin HTTP wrapper around the Kivviq backend API.
-
-    All methods:
-    - Return dict on success
-    - Return None on any failure (network, timeout, HTTP error, etc.)
-    - Never raise exceptions
-    - Retry once before giving up
-    """
 
     def __init__(self, api_key: str, backend_url: str):
         self.api_key = api_key
         self.backend_url = backend_url.rstrip("/")
 
-        # Create persistent session with auth headers
         self.session = requests.Session()
         self.session.headers.update({
             "Authorization": f"Bearer {api_key}",
@@ -47,7 +39,6 @@ class KivviqHTTPClient:
             "X-Kivviq-SDK-Version": SDK_VERSION,
         })
 
-        # Connection pool
         adapter = HTTPAdapter(pool_connections=5, pool_maxsize=10)
         self.session.mount("http://", adapter)
         self.session.mount("https://", adapter)
@@ -57,11 +48,7 @@ class KivviqHTTPClient:
         path: str,
         data: Dict[str, Any]
     ) -> Optional[Dict]:
-        """
-        POST request to backend.
-        Retries once on failure.
-        Returns response dict or None.
-        """
+        # POST is not retried because it may create duplicate resources.
         return self._request_with_retry("POST", path, data)
 
     def patch(
@@ -69,82 +56,22 @@ class KivviqHTTPClient:
         path: str,
         data: Dict[str, Any]
     ) -> Optional[Dict]:
-        """
-        PATCH request to backend.
-        Retries once on failure.
-        Returns response dict or None.
-        """
         return self._request_with_retry("PATCH", path, data)
 
     def get(self, path: str) -> Optional[Dict]:
-        """
-        GET request to backend.
-        Retries once on failure.
-        Returns response dict or None.
-        """
         return self._request_with_retry("GET", path)
-
-    # ──────────────────────────────────────────
-    # Internal
-    # ──────────────────────────────────────────
-
-    def _request_with_retry(
-        self,
-        method: str,
-        path: str,
-        data: Optional[Dict[str, Any]] = None
-    ) -> Optional[Dict]:
-        """
-        Make an HTTP request with one retry on failure.
-
-        Attempts: MAX_RETRIES + 1 total.
-        Waits RETRY_DELAY_SECONDS between attempts.
-
-        Returns:
-            Response dict on success.
-            None if all attempts fail.
-        """
-        last_error = None
-
-        for attempt in range(MAX_RETRIES + 1):
-            try:
-                result = self._make_request(method, path, data)
-                if result is not None:
-                    return result
-
-                # result is None — request failed but didn't raise
-                # Retry if we have attempts left
-                if attempt < MAX_RETRIES:
-                    logger.debug(
-                        f"Kivviq: {method} {path} failed "
-                        f"(attempt {attempt + 1}/{MAX_RETRIES + 1}). "
-                        f"Retrying in {RETRY_DELAY_SECONDS}s..."
-                    )
-                    time.sleep(RETRY_DELAY_SECONDS)
-
-            except Exception as e:
-                last_error = e
-                if attempt < MAX_RETRIES:
-                    time.sleep(RETRY_DELAY_SECONDS)
-
-        if last_error:
-            logger.warning(
-                f"Kivviq: {method} {path} failed after "
-                f"{MAX_RETRIES + 1} attempts: {last_error}"
-            )
-
-        return None
 
     def _make_request(
         self,
         method: str,
         path: str,
         data: Optional[Dict[str, Any]] = None
-    ) -> Optional[Dict]:
+    ) -> Tuple[Optional[Dict], bool]:
         """
-        Make a single HTTP request.
-        Returns dict on success, None on any failure.
-        Never raises.
+        Execute one request.
+
+        Returns:
+            (response_data, retryable)
         """
         url = f"{self.backend_url}{path}"
 
@@ -162,41 +89,87 @@ class KivviqHTTPClient:
                     url, timeout=REQUEST_TIMEOUT_SECONDS
                 )
             else:
-                logger.warning(f"Kivviq: Unknown HTTP method: {method}")
-                return None
+                logger.warning("Kivviq: unsupported HTTP method.")
+                return None, False
 
             response.raise_for_status()
-            return response.json()
+            return response.json(), False
 
-        except requests.exceptions.ConnectionError:
-            logger.warning(
-                f"Kivviq: cannot connect to backend at {self.backend_url}. "
-                "Is the backend running?"
+        except requests.exceptions.HTTPError as exc:
+            status = (
+                exc.response.status_code
+                if exc.response is not None
+                else None
             )
-            return None
 
-        except requests.exceptions.Timeout:
-            logger.warning(
-                f"Kivviq: {method} {path} timed out "
-                f"after {REQUEST_TIMEOUT_SECONDS}s."
+            retryable = status == 429 or (
+                status is not None and 500 <= status <= 599
             )
-            return None
 
-        except requests.exceptions.HTTPError as e:
             logger.warning(
-                f"Kivviq: {method} {path} failed with HTTP error: {e}"
+                "Kivviq: %s %s failed with HTTP status %s.",
+                method, path, status
             )
-            return None
+            return None, retryable
 
-        except Exception as e:
+        except (
+            requests.exceptions.ConnectionError,
+            requests.exceptions.Timeout
+        ) as exc:
             logger.warning(
-                f"Kivviq: {method} {path} unexpected error: {e}"
+                "Kivviq: %s %s network failure: %s",
+                method, path, type(exc).__name__
             )
-            return None
+            return None, True
+
+        except Exception as exc:
+            logger.warning(
+                "Kivviq: %s %s unexpected failure: %s",
+                method, path, type(exc).__name__
+            )
+            return None, False
+
+    def _request_with_retry(
+        self,
+        method: str,
+        path: str,
+        data: Optional[Dict[str, Any]] = None
+    ) -> Optional[Dict]:
+        """
+        Retry transient failures for GET and PATCH only.
+        POST requests always get one attempt.
+        """
+        max_attempts = (
+            MAX_RETRIES + 1
+            if method in ("GET", "PATCH")
+            else 1
+        )
+
+        for attempt in range(max_attempts):
+            result, retryable = self._make_request(
+                method, path, data
+            )
+
+            if result is not None:
+                return result
+
+            if not retryable or attempt == max_attempts - 1:
+                break
+
+            time.sleep(RETRY_DELAY_SECONDS)
+
+        return None
+
+    def close(self):
+        """Close the underlying HTTP session."""
+        try:
+            self.session.close()
+        except Exception:
+            logger.debug("Kivviq: failed to close HTTP session.")
 
     def __repr__(self):
         return (
             f"<KivviqHTTPClient "
             f"backend={self.backend_url} "
-            f"api_key={self.api_key[:8]}...>"
+            f"api_key=[REDACTED]>"
         )
