@@ -2,7 +2,13 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
 // Public paths — accessible without login
-const PUBLIC_PATHS = ['/', '/login', '/register']
+const PUBLIC_PATHS = [
+  '/',
+  '/login',
+  '/register',
+  '/sitemap.xml',
+  '/robots.txt',
+]
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
