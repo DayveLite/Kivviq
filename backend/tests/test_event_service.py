@@ -10,14 +10,18 @@ from app.services.run_service import RunService
 from app.services.event_service import EventService
 from app.models.run import Run
 
-SERVICE_TEST_KEY = "kvq_test_event_service_layer"
-
 
 @pytest.fixture
-def db():
+def db(test_api_key_id):
     session = SessionLocal()
+    session.api_key_id = test_api_key_id
+
     yield session
-    session.query(Run).filter(Run.api_key == SERVICE_TEST_KEY).delete()
+
+    session.query(Run).filter(
+        Run.api_key_id == test_api_key_id
+    ).delete(synchronize_session=False)
+
     session.commit()
     session.close()
 
@@ -28,7 +32,7 @@ def run(db):
     return RunService.create_run(
         db=db,
         name="test-agent",
-        api_key=SERVICE_TEST_KEY
+        api_key_id=db.api_key_id
     )
 
 

@@ -1,101 +1,150 @@
+
 'use client'
 
 import { useState } from 'react'
 import Link from 'next/link'
 import { LandingNav } from '@/components/LandingNav'
 
-// ── Small reusable pieces ─────────────────────────────
-
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+function Step({
+    n,
+    title,
+    children,
+}: {
+    n: number
+    title: string
+    children: React.ReactNode
+}) {
     return (
-        <div className="flex gap-5 mb-10">
-            <div className="flex flex-col items-center shrink-0">
-                <div className="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+        <div className="mb-8 flex gap-3 sm:mb-10 sm:gap-5">
+            <div className="flex shrink-0 flex-col items-center">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
                     {n}
                 </div>
-                <div className="w-px flex-1 bg-slate-200 mt-2" />
+                <div className="mt-2 w-px flex-1 bg-slate-200" />
             </div>
-            <div className="flex-1 pb-10">
-                <h3 className="text-base font-semibold text-slate-900 mb-3 mt-1">{title}</h3>
+            <div className="min-w-0 flex-1 pb-6 sm:pb-10">
+                <h3 className="mb-3 mt-1 text-base font-semibold text-slate-900">
+                    {title}
+                </h3>
                 {children}
             </div>
         </div>
     )
 }
 
-function Code({ code, filename, language = 'python' }: {
-    code: string; filename?: string; language?: string
+function Code({
+    code,
+    filename,
+    language = 'python',
+}: {
+    code: string
+    filename?: string
+    language?: string
 }) {
     const [copied, setCopied] = useState(false)
 
-    function copy() {
-        navigator.clipboard.writeText(code)
-        setCopied(true)
-        setTimeout(() => setCopied(false), 2000)
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(code)
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
+        } catch {
+            setCopied(false)
+        }
     }
 
     return (
-        <div className="code-block my-4 rounded-xl overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-white/5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <div className="flex gap-1.5">
-                        <div className="w-2.5 h-2.5 rounded-full bg-[#FF5F57]" />
-                        <div className="w-2.5 h-2.5 rounded-full bg-[#FFBD2E]" />
-                        <div className="w-2.5 h-2.5 rounded-full bg-[#28C840]" />
+        <div className="code-block my-4 min-w-0 max-w-full overflow-hidden rounded-xl">
+            <div className="flex items-center justify-between gap-3 border-b border-white/5 px-3 py-2.5 sm:px-4">
+                <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex shrink-0 gap-1.5">
+                        <div className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" />
+                        <div className="h-2.5 w-2.5 rounded-full bg-[#FFBD2E]" />
+                        <div className="h-2.5 w-2.5 rounded-full bg-[#28C840]" />
                     </div>
                     {filename && (
-                        <span className="text-[10px] text-white/25 font-mono ml-1">{filename}</span>
+                        <span className="ml-1 truncate text-[10px] font-mono text-white/40">
+                            {filename}
+                        </span>
                     )}
+                    <span className="hidden text-[10px] font-mono text-white/20 sm:inline">
+                        {language}
+                    </span>
                 </div>
                 <button
+                    type="button"
                     onClick={copy}
-                    className="text-[10px] text-white/20 hover:text-white/50 transition-colors font-mono"
+                    className="min-h-8 shrink-0 rounded px-2 text-xs font-mono text-white/50 transition-colors hover:bg-white/10 hover:text-white"
                 >
                     {copied ? '✓ Copied' : 'Copy'}
                 </button>
             </div>
-            <pre className="p-5 text-[12.5px] leading-[1.85] overflow-auto">
-                <code className="text-[#E2E8F0]">{code}</code>
+            <pre className="max-h-[520px] max-w-full overflow-x-auto p-3 text-xs leading-6 sm:p-5 sm:text-[12.5px] sm:leading-[1.85]">
+                <code className="whitespace-pre text-[#E2E8F0]">{code}</code>
             </pre>
         </div>
     )
 }
 
-function Callout({ type, children }: { type: 'info' | 'warning' | 'tip'; children: React.ReactNode }) {
+function Callout({
+    type,
+    children,
+}: {
+    type: 'info' | 'warning' | 'tip'
+    children: React.ReactNode
+}) {
     const styles = {
         info: 'bg-blue-50 border-blue-200 text-blue-900',
         warning: 'bg-amber-50 border-amber-200 text-amber-900',
         tip: 'bg-emerald-50 border-emerald-200 text-emerald-900',
     }
-    const icons = { info: 'ℹ', warning: '⚠', tip: '✓' }
+
+    const icons = {
+        info: 'i',
+        warning: '!',
+        tip: '✓',
+    }
 
     return (
-        <div className={`border rounded-lg px-4 py-3 my-4 text-sm leading-relaxed flex gap-3 ${styles[type]}`}>
+        <div className={`my-4 flex min-w-0 items-start gap-3 rounded-lg border px-3 py-3 text-sm leading-relaxed sm:px-4 ${styles[type]}`}>
             <span className="shrink-0 font-bold">{icons[type]}</span>
-            <span>{children}</span>
+            <span className="min-w-0">{children}</span>
         </div>
     )
 }
 
-function ApiRow({ method, path, desc }: { method: string; path: string; desc: string }) {
+function ApiRow({
+    method,
+    path,
+    desc,
+}: {
+    method: string
+    path: string
+    desc: string
+}) {
     const colors: Record<string, string> = {
         GET: 'bg-emerald-50 text-emerald-700 border-emerald-200',
         POST: 'bg-blue-50 text-blue-700 border-blue-200',
         PATCH: 'bg-amber-50 text-amber-700 border-amber-200',
         DELETE: 'bg-red-50 text-red-700 border-red-200',
     }
+
     return (
-        <div className="flex items-start gap-3 py-3 border-b border-slate-100 last:border-0">
-            <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border shrink-0 mt-0.5 ${colors[method]}`}>
-                {method}
+        <div className="flex min-w-0 flex-col gap-2 border-b border-slate-100 py-3 last:border-0 sm:flex-row sm:items-start sm:gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className={`shrink-0 rounded border px-2 py-0.5 text-[10px] font-mono font-bold ${colors[method] || 'border-slate-200 bg-slate-50 text-slate-600'}`}>
+                    {method}
+                </span>
+                <code className="break-all text-xs font-mono text-slate-700 sm:text-sm">
+                    {path}
+                </code>
+            </div>
+            <span className="min-w-0 text-sm leading-relaxed text-slate-500">
+                {desc}
             </span>
-            <code className="text-sm font-mono text-slate-700 shrink-0">{path}</code>
-            <span className="text-sm text-slate-500">{desc}</span>
         </div>
     )
 }
-
-// ── Sidebar nav ───────────────────────────────────────
 
 const NAV_SECTIONS = [
     {
@@ -142,19 +191,17 @@ const NAV_SECTIONS = [
     },
     {
         title: 'Troubleshooting',
-        items: [
-            { id: 'faq', label: 'FAQ' },
-        ],
+        items: [{ id: 'faq', label: 'FAQ' }],
     },
 ]
 
 function Sidebar({ active }: { active: string }) {
     return (
-        <aside className="w-56 shrink-0">
+        <aside className="hidden w-52 shrink-0 lg:block xl:w-56">
             <div className="sticky top-24 space-y-6">
                 {NAV_SECTIONS.map((section) => (
                     <div key={section.title}>
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
+                        <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
                             {section.title}
                         </p>
                         <ul className="space-y-0.5">
@@ -162,13 +209,10 @@ function Sidebar({ active }: { active: string }) {
                                 <li key={item.id}>
                                     <a
                                         href={`#${item.id}`}
-                                        className={`
-                      block text-sm px-3 py-1.5 rounded-md transition-colors
-                      ${active === item.id
-                                                ? 'bg-blue-50 text-blue-700 font-medium'
-                                                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
-                                            }
-                    `}
+                                        className={`block rounded-md px-3 py-2 text-sm transition-colors ${active === item.id
+                                                ? 'bg-blue-50 font-medium text-blue-700'
+                                                : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                                            }`}
                                     >
                                         {item.label}
                                     </a>
@@ -182,39 +226,60 @@ function Sidebar({ active }: { active: string }) {
     )
 }
 
-// ── Main page ─────────────────────────────────────────
+function MobileNav() {
+    return (
+        <nav
+            aria-label="Documentation sections"
+            className="mb-8 -mx-3 border-y border-slate-100 bg-white px-3 py-3 lg:hidden sm:mx-0 sm:rounded-xl sm:border sm:px-4"
+        >
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                Jump to section
+            </p>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+                {NAV_SECTIONS.flatMap((section) => section.items).map((item) => (
+                    <a
+                        key={item.id}
+                        href={`#${item.id}`}
+                        className="min-h-9 shrink-0 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                    >
+                        {item.label}
+                    </a>
+                ))}
+            </div>
+        </nav>
+    )
+}
 
 export default function InstructionsPage() {
     const [active] = useState('overview')
 
     return (
-        <div className="bg-white min-h-screen">
+        <div className="min-h-screen overflow-x-clip bg-white">
             <LandingNav />
 
-            <div className="max-w-6xl mx-auto px-6 pt-24 pb-24">
-                <div className="flex gap-14">
+            <div className="mx-auto w-full max-w-6xl min-w-0 px-3 pb-16 pt-20 sm:px-6 sm:pb-24 sm:pt-24">
+                <div className="flex min-w-0 flex-col gap-8 lg:flex-row lg:gap-12 xl:gap-14">
                     <Sidebar active={active} />
 
-                    <main className="flex-1 min-w-0">
+                    <main className="min-w-0 flex-1">
+                        <MobileNav />
 
-                        {/* ── Overview ───────────────────────── */}
-                        <section id="overview" className="mb-16">
+                        <section id="overview" className="mb-14 scroll-mt-24 sm:mb-16">
                             <div className="mb-2">
-                                <span className="text-xs font-mono text-blue-500 uppercase tracking-widest">
+                                <span className="text-xs font-mono uppercase tracking-widest text-blue-500">
                                     Getting Started
                                 </span>
                             </div>
-                            <h1 className="text-3xl font-bold text-slate-900 tracking-tight mb-4">
+                            <h1 className="mb-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
                                 Kivviq Developer Guide
                             </h1>
-                            <p className="text-slate-500 leading-relaxed mb-6">
+                            <p className="mb-6 text-sm leading-relaxed text-slate-500 sm:text-base">
                                 Kivviq gives you full visibility into what happens inside your AI agents.
                                 This guide walks you from installation through to understanding the
                                 dashboard, with reference material for every SDK method and API endpoint.
                             </p>
 
-                            {/* Quick nav cards */}
-                            <div className="grid sm:grid-cols-3 gap-3 not-prose">
+                            <div className="grid grid-cols-1 gap-3 not-prose sm:grid-cols-3">
                                 {[
                                     { href: '#install', title: 'Installation', desc: 'pip install and setup' },
                                     { href: '#first-trace', title: 'First trace', desc: 'Run your first traced agent' },
@@ -223,9 +288,9 @@ export default function InstructionsPage() {
                                     <a
                                         key={card.href}
                                         href={card.href}
-                                        className="border border-slate-200 rounded-xl p-4 hover:border-blue-200 hover:bg-blue-50/30 transition-colors group block"
+                                        className="group block rounded-xl border border-slate-200 p-4 transition-colors hover:border-blue-200 hover:bg-blue-50/30"
                                     >
-                                        <p className="text-sm font-semibold text-slate-900 group-hover:text-blue-700 transition-colors mb-1">
+                                        <p className="mb-1 text-sm font-semibold text-slate-900 transition-colors group-hover:text-blue-700">
                                             {card.title} →
                                         </p>
                                         <p className="text-xs text-slate-400">{card.desc}</p>
@@ -234,48 +299,43 @@ export default function InstructionsPage() {
                             </div>
                         </section>
 
-                        {/* ── Installation ───────────────────── */}
-                        <section id="install" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="install" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 Installation
                             </h2>
-                            <p className="text-sm text-slate-500 mb-4 mt-3">
+                            <p className="mb-4 mt-3 text-sm leading-relaxed text-slate-500">
                                 Python 3.9 or higher is required. Kivviq works with any AI framework —
                                 LangChain, CrewAI, plain OpenAI, PydanticAI, or nothing at all.
                             </p>
-
                             <Code filename="terminal" code={`pip install kivviq`} />
-
-                            <p className="text-sm text-slate-500 mb-2 mt-4">
+                            <p className="mb-2 mt-4 text-sm text-slate-500">
                                 If you are using OpenAI, install the OpenAI extras to enable auto-instrumentation:
                             </p>
                             <Code filename="terminal" code={`pip install "kivviq[openai]"`} />
-
                             <Callout type="info">
                                 Kivviq never affects your agent logic. If the backend is unreachable,
                                 your code runs exactly as if Kivviq was not there.
                             </Callout>
                         </section>
 
-                        {/* ── First trace ────────────────────── */}
-                        <section id="first-trace" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="first-trace" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 Your first trace
                             </h2>
-                            <p className="text-sm text-slate-500 mb-4 mt-3">
+                            <p className="mb-4 mt-3 text-sm text-slate-500">
                                 From zero to a full execution timeline in four steps.
                             </p>
 
                             <div className="mt-6">
                                 <Step n={1} title="Get your API key">
-                                    <p className="text-sm text-slate-500 mb-3">
+                                    <p className="mb-3 text-sm leading-relaxed text-slate-500">
                                         Sign up at{' '}
                                         <Link href="/register" className="text-blue-600 hover:underline">
                                             kivviq.com/register
                                         </Link>
                                         . A default API key is created for you automatically.
                                         Copy it from the dashboard — it starts with{' '}
-                                        <code className="text-xs font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
+                                        <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-mono text-slate-700">
                                             kvq_
                                         </code>.
                                     </p>
@@ -293,7 +353,7 @@ from kivviq import Kivviq
 
 kivviq = Kivviq(
     api_key=os.getenv("KIVVIQ_API_KEY"),
-    backend_url="https://your-api.up.railway.app"  # or localhost:8000
+    backend_url="https://kivviq.ethiodeploy.app"
 )`}
                                     />
                                 </Step>
@@ -317,48 +377,47 @@ def my_agent(question: str) -> str:
 # Run it normally
 result = my_agent("What is the capital of France?")`}
                                     />
-                                    <p className="text-sm text-slate-500 mt-3">
+                                    <p className="mt-3 text-sm leading-relaxed text-slate-500">
                                         The decorator automatically captures the OpenAI call —
                                         model name, token counts, latency, input messages, and the response.
                                     </p>
                                 </Step>
 
                                 <Step n={4} title="Open the dashboard">
-                                    <p className="text-sm text-slate-500 mb-3">
+                                    <p className="mb-3 text-sm leading-relaxed text-slate-500">
                                         Run your agent. Then open the Kivviq dashboard. You should see
                                         the run appear within a few seconds with a full event timeline.
                                     </p>
-                                    <div className="bg-slate-900 rounded-xl p-5 font-mono text-[12px] leading-[1.9]">
-                                        <p className="text-slate-400 text-[10px] uppercase tracking-widest mb-3">Timeline</p>
+                                    <div className="min-w-0 overflow-hidden rounded-xl bg-slate-900 p-3 font-mono text-xs leading-[1.9] sm:p-5">
+                                        <p className="mb-3 text-[10px] uppercase tracking-widest text-slate-400">
+                                            Timeline
+                                        </p>
                                         {[
                                             { type: 'USER_INPUT', name: 'user_question', time: '10:00:01', col: '#64748B' },
                                             { type: 'LLM_CALL', name: 'openai/gpt-4', time: '10:00:02', dur: '1.8s', col: '#3B82F6' },
                                             { type: 'OUTPUT', name: 'agent_response', time: '10:00:04', col: '#10B981' },
-                                        ].map((ev, i) => (
-                                            <div key={i} className="flex items-center gap-3 mb-2">
-                                                <div className="w-2 h-2 rounded-full shrink-0" style={{ background: ev.col }} />
-                                                <span style={{ color: ev.col }} className="font-semibold">
+                                        ].map((ev) => (
+                                            <div key={ev.type} className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                <div className="h-2 w-2 shrink-0 rounded-full" style={{ background: ev.col }} />
+                                                <span className="font-semibold" style={{ color: ev.col }}>
                                                     {ev.type.replace('_', ' ')}
                                                 </span>
-                                                <span className="text-slate-500">{ev.name}</span>
-                                                {(ev as any).dur && (
-                                                    <span className="text-slate-600">{(ev as any).dur}</span>
-                                                )}
-                                                <span className="text-slate-600 ml-auto">{ev.time}</span>
+                                                <span className="break-all text-slate-500">{ev.name}</span>
+                                                {ev.dur && <span className="text-slate-600">{ev.dur}</span>}
+                                                <span className="ml-auto text-slate-600">{ev.time}</span>
                                             </div>
                                         ))}
-                                        <p className="text-emerald-400 mt-3 text-[11px]">✓ Success · 2.1s total</p>
+                                        <p className="mt-3 text-[11px] text-emerald-400">✓ Success · 2.1s total</p>
                                     </div>
                                 </Step>
                             </div>
                         </section>
 
-                        {/* ── Dashboard ──────────────────────── */}
-                        <section id="dashboard" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="dashboard" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 The dashboard
                             </h2>
-                            <p className="text-sm text-slate-500 mb-5 mt-3">
+                            <p className="mb-5 mt-3 text-sm text-slate-500">
                                 The dashboard has two main views.
                             </p>
                             <div className="space-y-4">
@@ -372,26 +431,25 @@ result = my_agent("What is the capital of France?")`}
                                         desc: 'The full execution timeline for a single run. Shows every event in chronological order with timestamps, durations, and expandable payloads. The summary bar at the top shows total duration, event counts, LLM call count, and error count.',
                                     },
                                 ].map((item) => (
-                                    <div key={item.title} className="border border-slate-200 rounded-xl p-5">
-                                        <p className="text-sm font-semibold text-slate-900 font-mono mb-1.5">
+                                    <div key={item.title} className="rounded-xl border border-slate-200 p-4 sm:p-5">
+                                        <p className="mb-1.5 break-all text-sm font-semibold font-mono text-slate-900">
                                             {item.title}
                                         </p>
-                                        <p className="text-sm text-slate-500 leading-relaxed">{item.desc}</p>
+                                        <p className="text-sm leading-relaxed text-slate-500">{item.desc}</p>
                                     </div>
                                 ))}
                             </div>
                         </section>
 
-                        {/* ── Runs ───────────────────────────── */}
-                        <section id="runs" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="runs" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 Runs
                             </h2>
-                            <p className="text-sm text-slate-500 mb-4 mt-3">
+                            <p className="mb-4 mt-3 text-sm leading-relaxed text-slate-500">
                                 A <strong>Run</strong> represents one complete execution of your agent function —
                                 from when it starts to when it finishes or fails. Every run has:
                             </p>
-                            <div className="border border-slate-200 rounded-xl overflow-hidden">
+                            <div className="overflow-hidden rounded-xl border border-slate-200">
                                 {[
                                     { field: 'id', type: 'UUID', desc: 'Unique identifier for the run' },
                                     { field: 'name', type: 'string', desc: 'The function or agent name' },
@@ -401,23 +459,24 @@ result = my_agent("What is the capital of France?")`}
                                     { field: 'run_metadata', type: 'JSON', desc: 'Any extra context you pass (environment, model, version, etc.)' },
                                     { field: 'error_message', type: 'string', desc: 'Error description if status is error' },
                                 ].map((row, i) => (
-                                    <div key={row.field} className={`flex items-start gap-4 px-5 py-3 ${i < 6 ? 'border-b border-slate-100' : ''}`}>
-                                        <code className="text-xs font-mono text-blue-600 bg-blue-50 px-2 py-0.5 rounded shrink-0 mt-0.5">
+                                    <div key={row.field} className={`flex min-w-0 flex-col gap-1 px-3 py-3 sm:flex-row sm:items-start sm:gap-4 sm:px-5 ${i < 6 ? 'border-b border-slate-100' : ''}`}>
+                                        <code className="w-fit shrink-0 rounded bg-blue-50 px-2 py-0.5 text-xs font-mono text-blue-600">
                                             {row.field}
                                         </code>
-                                        <code className="text-xs font-mono text-slate-400 shrink-0 mt-0.5 w-16">{row.type}</code>
-                                        <span className="text-sm text-slate-500">{row.desc}</span>
+                                        <code className="shrink-0 text-xs font-mono text-slate-400 sm:mt-0.5 sm:w-20">
+                                            {row.type}
+                                        </code>
+                                        <span className="min-w-0 text-sm leading-relaxed text-slate-500">{row.desc}</span>
                                     </div>
                                 ))}
                             </div>
                         </section>
 
-                        {/* ── Events ─────────────────────────── */}
-                        <section id="events" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="events" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 Events
                             </h2>
-                            <p className="text-sm text-slate-500 mb-4 mt-3">
+                            <p className="mb-4 mt-3 text-sm leading-relaxed text-slate-500">
                                 An <strong>Event</strong> is a single step inside a run. Events have
                                 a type, a name, a timestamp, and a flexible JSON payload.
                             </p>
@@ -429,25 +488,24 @@ result = my_agent("What is the capital of France?")`}
                                     { type: 'OUTPUT', col: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-700', desc: 'The agent produced a final response or result.' },
                                     { type: 'ERROR', col: 'bg-red-500', badge: 'bg-red-100 text-red-700', desc: 'Something went wrong. Log error_type, message, and traceback.' },
                                 ].map((ev) => (
-                                    <div key={ev.type} className="flex items-start gap-4 border border-slate-200 rounded-xl p-4">
-                                        <div className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1.5 ${ev.col}`} />
-                                        <div>
-                                            <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${ev.badge}`}>
+                                    <div key={ev.type} className="flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 p-3 sm:gap-4 sm:p-4">
+                                        <div className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${ev.col}`} />
+                                        <div className="min-w-0">
+                                            <span className={`inline-block rounded px-2 py-0.5 text-[10px] font-mono font-bold ${ev.badge}`}>
                                                 {ev.type}
                                             </span>
-                                            <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">{ev.desc}</p>
+                                            <p className="mt-1.5 text-sm leading-relaxed text-slate-500">{ev.desc}</p>
                                         </div>
                                     </div>
                                 ))}
                             </div>
                         </section>
 
-                        {/* ── API Keys ───────────────────────── */}
-                        <section id="api-key" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="api-key" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 API keys
                             </h2>
-                            <p className="text-sm text-slate-500 mb-4 mt-3">
+                            <p className="mb-4 mt-3 text-sm leading-relaxed text-slate-500">
                                 API keys authenticate SDK requests and scope all data. Each key only
                                 sees the runs it created. You can have multiple keys per account —
                                 one per project or environment.
@@ -456,18 +514,17 @@ result = my_agent("What is the capital of France?")`}
                                 Treat API keys like passwords. Store them in environment variables,
                                 never in source code or config files you commit.
                             </Callout>
-                            <p className="text-sm text-slate-500 mt-4">
+                            <p className="mt-4 text-sm leading-relaxed text-slate-500">
                                 Keys are managed from your dashboard settings. You can generate new keys
                                 and revoke old ones at any time. Revoking a key is permanent.
                             </p>
                         </section>
 
-                        {/* ── SDK — Kivviq client ─────────────── */}
-                        <section id="sdk-client" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="sdk-client" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 Kivviq client
                             </h2>
-                            <p className="text-sm text-slate-500 mb-4 mt-3">
+                            <p className="mb-4 mt-3 text-sm text-slate-500">
                                 Initialize the client once at the top level of your application.
                             </p>
                             <Code
@@ -477,7 +534,7 @@ result = my_agent("What is the capital of France?")`}
 # Explicit initialization — recommended
 kivviq = Kivviq(
     api_key="kvq_your_key",
-    backend_url="https://your-api.up.railway.app"
+    backend_url="https://kivviq.ethiodeploy.app"
 )
 
 # Via environment variables — zero-code init
@@ -485,36 +542,37 @@ kivviq = Kivviq(
 # Then import and use directly:
 from kivviq import trace`}
                             />
-                            <div className="border border-slate-200 rounded-xl overflow-hidden mt-4">
-                                <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200">
-                                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Parameters</p>
+                            <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
+                                <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 sm:px-5">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                                        Parameters
+                                    </p>
                                 </div>
                                 {[
                                     { name: 'api_key', type: 'str', req: true, desc: 'Your Kivviq API key. Falls back to KIVVIQ_API_KEY env var.' },
                                     { name: 'backend_url', type: 'str', req: false, desc: 'Kivviq backend URL. Defaults to http://localhost:8000 or KIVVIQ_BACKEND_URL.' },
                                 ].map((p, i) => (
-                                    <div key={p.name} className={`px-5 py-3.5 ${i === 0 ? 'border-b border-slate-100' : ''}`}>
-                                        <div className="flex items-center gap-2 mb-1">
+                                    <div key={p.name} className={`px-4 py-3.5 sm:px-5 ${i === 0 ? 'border-b border-slate-100' : ''}`}>
+                                        <div className="mb-1 flex flex-wrap items-center gap-2">
                                             <code className="text-sm font-mono text-blue-600">{p.name}</code>
                                             <code className="text-xs font-mono text-slate-400">{p.type}</code>
                                             {p.req && (
-                                                <span className="text-[10px] bg-red-50 text-red-500 border border-red-100 px-1.5 py-0.5 rounded font-mono">
+                                                <span className="rounded border border-red-100 bg-red-50 px-1.5 py-0.5 text-[10px] font-mono text-red-500">
                                                     required
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="text-sm text-slate-500">{p.desc}</p>
+                                        <p className="text-sm leading-relaxed text-slate-500">{p.desc}</p>
                                     </div>
                                 ))}
                             </div>
                         </section>
 
-                        {/* ── @trace ─────────────────────────── */}
-                        <section id="trace-dec" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="trace-dec" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 @trace decorator
                             </h2>
-                            <p className="text-sm text-slate-500 mb-4 mt-3">
+                            <p className="mb-4 mt-3 text-sm text-slate-500">
                                 The simplest way to use Kivviq. Wrap any function and get a full trace.
                             </p>
                             <Code
@@ -531,7 +589,6 @@ from kivviq import trace
 def my_agent(query: str) -> str:
     ...`}
                             />
-
                             <div className="mt-5 space-y-2">
                                 {[
                                     'A run is created in the backend when the function is called.',
@@ -542,19 +599,18 @@ def my_agent(query: str) -> str:
                                     'If the backend is unreachable, your function still executes normally.',
                                 ].map((item) => (
                                     <div key={item} className="flex items-start gap-2.5 text-sm text-slate-600">
-                                        <span className="text-blue-500 shrink-0 mt-0.5">→</span>
-                                        {item}
+                                        <span className="mt-0.5 shrink-0 text-blue-500">→</span>
+                                        <span className="min-w-0">{item}</span>
                                     </div>
                                 ))}
                             </div>
                         </section>
 
-                        {/* ── Manual logging ─────────────────── */}
-                        <section id="manual" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="manual" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 Manual event logging
                             </h2>
-                            <p className="text-sm text-slate-500 mb-4 mt-3">
+                            <p className="mb-4 mt-3 text-sm text-slate-500">
                                 For full control, start and end runs manually and log each event explicitly.
                             </p>
                             <Code
@@ -614,15 +670,16 @@ run.end(status="success")
                             />
                         </section>
 
-                        {/* ── OpenAI hook ────────────────────── */}
-                        <section id="openai-hook" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="openai-hook" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 OpenAI hook
                             </h2>
-                            <p className="text-sm text-slate-500 mb-4 mt-3">
-                                When you use <code className="text-xs font-mono bg-slate-100 px-1 rounded">@kivviq.trace</code>,
-                                all calls to <code className="text-xs font-mono bg-slate-100 px-1 rounded">client.chat.completions.create()</code> inside
-                                your function are intercepted automatically.
+                            <p className="mb-4 mt-3 text-sm leading-relaxed text-slate-500">
+                                When you use{' '}
+                                <code className="rounded bg-slate-100 px-1 text-xs font-mono">@kivviq.trace</code>,
+                                all calls to{' '}
+                                <code className="rounded bg-slate-100 px-1 text-xs font-mono">client.chat.completions.create()</code>{' '}
+                                inside your function are intercepted automatically.
                             </p>
                             <Code
                                 filename="agent.py"
@@ -641,21 +698,20 @@ def my_agent(question: str) -> str:
     )
     return response.choices[0].message.content`}
                             />
-                            <p className="text-sm text-slate-500 mt-4">
+                            <p className="mt-4 text-sm text-slate-500">
                                 The following data is captured from each OpenAI call automatically:
                             </p>
-                            <div className="grid grid-cols-3 gap-2 mt-3">
+                            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                                 {['provider', 'model', 'tokens_in', 'tokens_out', 'duration_ms', 'response'].map((field) => (
-                                    <div key={field} className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-center">
-                                        <code className="text-xs font-mono text-slate-600">{field}</code>
+                                    <div key={field} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-center">
+                                        <code className="break-all text-xs font-mono text-slate-600">{field}</code>
                                     </div>
                                 ))}
                             </div>
                         </section>
 
-                        {/* ── Event types ────────────────────── */}
-                        <section id="event-types" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="event-types" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 Event types
                             </h2>
                             <Code
@@ -670,15 +726,14 @@ EventType.ERROR       # "ERROR"`}
                             />
                         </section>
 
-                        {/* ── Env vars ───────────────────────── */}
-                        <section id="env-vars" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="env-vars" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 Environment variables
                             </h2>
-                            <p className="text-sm text-slate-500 mb-4 mt-3">
+                            <p className="mb-4 mt-3 text-sm leading-relaxed text-slate-500">
                                 All SDK configuration can be set via environment variables.
                                 This lets you use Kivviq with zero code changes by using
-                                the standalone <code className="text-xs font-mono bg-slate-100 px-1 rounded">@trace</code> import.
+                                the standalone <code className="rounded bg-slate-100 px-1 text-xs font-mono">@trace</code> import.
                             </p>
                             <Code
                                 filename=".env"
@@ -686,7 +741,7 @@ EventType.ERROR       # "ERROR"`}
 KIVVIQ_API_KEY=kvq_your_key_here
 
 # Optional — backend URL (default: http://localhost:8000)
-KIVVIQ_BACKEND_URL=https://your-api.up.railway.app`}
+KIVVIQ_BACKEND_URL=https://kivviq.ethiodeploy.app`}
                             />
                             <Code
                                 filename="agent.py"
@@ -699,54 +754,51 @@ def my_agent(query: str) -> str:
                             />
                         </section>
 
-                        {/* ── Backend URL ────────────────────── */}
-                        <section id="backend-url" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="backend-url" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 Backend URL
                             </h2>
-                            <div className="border border-slate-200 rounded-xl overflow-hidden">
+                            <div className="overflow-hidden rounded-xl border border-slate-200">
                                 {[
                                     { env: 'Local development', url: 'http://localhost:8000' },
-                                    { env: 'Production (Railway)', url: 'https://your-api.up.railway.app' },
+                                    { env: 'Production (EthioDeploy)', url: 'https://kivviq.ethiodeploy.app' },
                                 ].map((row, i) => (
-                                    <div key={row.env} className={`flex items-center gap-4 px-5 py-3.5 ${i === 0 ? 'border-b border-slate-100' : ''}`}>
-                                        <span className="text-sm text-slate-600 w-44 shrink-0">{row.env}</span>
-                                        <code className="text-sm font-mono text-slate-500">{row.url}</code>
+                                    <div key={row.env} className={`flex min-w-0 flex-col gap-1 px-4 py-3.5 sm:flex-row sm:items-center sm:gap-4 sm:px-5 ${i === 0 ? 'border-b border-slate-100' : ''}`}>
+                                        <span className="text-sm text-slate-600 sm:w-48 sm:shrink-0">{row.env}</span>
+                                        <code className="break-all text-xs font-mono text-slate-500 sm:text-sm">{row.url}</code>
                                     </div>
                                 ))}
                             </div>
                         </section>
 
-                        {/* ── API auth ───────────────────────── */}
-                        <section id="api-auth" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="api-auth" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 API — Authentication
                             </h2>
-                            <p className="text-sm text-slate-500 mb-4 mt-3">
+                            <p className="mb-4 mt-3 text-sm text-slate-500">
                                 All API requests require an Authorization header. Two token formats are accepted:
                             </p>
                             <div className="space-y-3">
-                                <div className="border border-slate-200 rounded-xl p-4">
-                                    <p className="text-sm font-semibold text-slate-900 mb-1.5">API key (from SDK)</p>
-                                    <code className="text-xs font-mono text-slate-500 bg-slate-50 px-3 py-2 rounded-lg block">
+                                <div className="rounded-xl border border-slate-200 p-3 sm:p-4">
+                                    <p className="mb-1.5 text-sm font-semibold text-slate-900">API key (from SDK)</p>
+                                    <code className="block break-all rounded-lg bg-slate-50 px-3 py-2 text-xs font-mono text-slate-500">
                                         Authorization: Bearer kvq_A3kP9mN2...
                                     </code>
                                 </div>
-                                <div className="border border-slate-200 rounded-xl p-4">
-                                    <p className="text-sm font-semibold text-slate-900 mb-1.5">JWT token (from dashboard login)</p>
-                                    <code className="text-xs font-mono text-slate-500 bg-slate-50 px-3 py-2 rounded-lg block">
+                                <div className="rounded-xl border border-slate-200 p-3 sm:p-4">
+                                    <p className="mb-1.5 text-sm font-semibold text-slate-900">JWT token (from dashboard login)</p>
+                                    <code className="block break-all rounded-lg bg-slate-50 px-3 py-2 text-xs font-mono text-slate-500">
                                         Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
                                     </code>
                                 </div>
                             </div>
                         </section>
 
-                        {/* ── API — Runs ─────────────────────── */}
-                        <section id="api-runs" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="api-runs" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 API — Runs
                             </h2>
-                            <div className="border border-slate-200 rounded-xl overflow-hidden mt-4">
+                            <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 px-3 sm:px-5">
                                 <ApiRow method="POST" path="/api/v1/runs" desc="Create a new run. Returns the run ID." />
                                 <ApiRow method="GET" path="/api/v1/runs" desc="List all runs for your API key. Most recent first." />
                                 <ApiRow method="GET" path="/api/v1/runs/{run_id}" desc="Get a single run with its complete event timeline." />
@@ -768,12 +820,11 @@ PATCH /api/v1/runs/{id}
                             />
                         </section>
 
-                        {/* ── API — Events ───────────────────── */}
-                        <section id="api-events" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="api-events" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 API — Events
                             </h2>
-                            <div className="border border-slate-200 rounded-xl overflow-hidden mt-4">
+                            <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 px-3 sm:px-5">
                                 <ApiRow method="POST" path="/api/v1/runs/{run_id}/events" desc="Log an event inside a run." />
                             </div>
                             <Code
@@ -794,9 +845,8 @@ PATCH /api/v1/runs/{id}
                             />
                         </section>
 
-                        {/* ── FAQ ────────────────────────────── */}
-                        <section id="faq" className="mb-16 scroll-mt-24">
-                            <h2 className="text-xl font-bold text-slate-900 mb-1 pb-3 border-b border-slate-100">
+                        <section id="faq" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
                                 FAQ
                             </h2>
                             <div className="mt-4 space-y-4">
@@ -826,38 +876,36 @@ PATCH /api/v1/runs/{id}
                                         a: 'No. Each API key only has access to the runs it created. Kivviq enforces key-level isolation on every API endpoint.',
                                     },
                                 ].map((item) => (
-                                    <div key={item.q} className="border border-slate-200 rounded-xl p-5">
-                                        <p className="text-sm font-semibold text-slate-900 mb-2">{item.q}</p>
-                                        <p className="text-sm text-slate-500 leading-relaxed">{item.a}</p>
+                                    <div key={item.q} className="rounded-xl border border-slate-200 p-4 sm:p-5">
+                                        <p className="mb-2 text-sm font-semibold text-slate-900">{item.q}</p>
+                                        <p className="text-sm leading-relaxed text-slate-500">{item.a}</p>
                                     </div>
                                 ))}
                             </div>
                         </section>
 
-                        {/* Final CTA */}
-                        <div className="border border-blue-200 bg-blue-50 rounded-xl p-6">
-                            <p className="text-base font-semibold text-slate-900 mb-2">
+                        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 sm:p-6">
+                            <p className="mb-2 text-base font-semibold text-slate-900">
                                 Ready to trace your first agent?
                             </p>
-                            <p className="text-sm text-slate-500 mb-4">
+                            <p className="mb-4 text-sm leading-relaxed text-slate-500">
                                 Create a free account and get your API key in under a minute.
                             </p>
-                            <div className="flex gap-3">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
                                 <Link
                                     href="/register"
-                                    className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+                                    className="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
                                 >
                                     Create free account
                                 </Link>
                                 <Link
                                     href="/login"
-                                    className="px-4 py-2 border border-slate-200 text-slate-600 text-sm font-medium rounded-lg hover:border-slate-300 transition-colors bg-white"
+                                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-slate-300"
                                 >
                                     Sign in
                                 </Link>
                             </div>
                         </div>
-
                     </main>
                 </div>
             </div>

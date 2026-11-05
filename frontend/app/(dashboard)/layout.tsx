@@ -16,17 +16,14 @@ export default function DashboardLayout({
 
   useEffect(() => {
     if (!loading && !user) {
-      router.push('/login')
+      router.replace('/login')
     }
   }, [user, loading, router])
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-stone-50">
-        <div className="flex items-center gap-3 text-stone-400">
-          <div className="w-2 h-2 rounded-full bg-orange-400 animate-pulse-soft" />
-          <span className="text-sm font-mono">Loading...</span>
-        </div>
+      <div className="flex min-h-screen items-center justify-center bg-[#FAFBFF]">
+        <p className="text-sm text-slate-500">Loading Kivviq...</p>
       </div>
     )
   }
@@ -34,11 +31,13 @@ export default function DashboardLayout({
   if (!user) return null
 
   return (
-    <div className="flex h-screen overflow-hidden bg-stone-50">
-      <Sidebar />
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        <Header />
-        <main className="flex-1 overflow-auto">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-[#F5F7FF]">
+      <Header />
+
+      <div className="flex min-h-0 flex-1">
+        <Sidebar />
+
+        <main className="min-w-0 flex-1 overflow-y-auto pb-20 md:pb-0">
           {children}
         </main>
       </div>

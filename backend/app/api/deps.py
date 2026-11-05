@@ -1,10 +1,17 @@
+
 """
 FastAPI dependency injection.
 
-Auth supports two modes:
-  1. JWT token  — from dashboard (Authorization: Bearer eyJ...)
-  2. API key    — from SDK       (Authorization: Bearer kvq_...)
+Authentication supports:
+1. JWT tokens from the Kivviq dashboard.
+2. Raw API keys from the Kivviq SDK.
+
+Run access is scoped using API-key database IDs,
+never plaintext API-key secrets.
 """
+
+from typing import List
+from uuid import UUID
 
 from fastapi import Header, HTTPException, Depends
 from sqlalchemy.orm import Session
@@ -16,139 +23,203 @@ from app.core.security import decode_access_token, is_jwt_token
 
 def get_current_user(
     authorization: str = Header(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ) -> User:
-    """
-    Extract and validate the current user from JWT token.
-    Used by dashboard endpoints.
-    """
+    """Authenticate a dashboard user using a JWT."""
+
     if not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=401,
-            detail="Invalid authorization format. Use: Bearer <token>"
+            detail="Invalid authorization format. Use: Bearer <token>",
         )
 
-    token = authorization.replace("Bearer ", "").strip()
+    token = authorization[len("Bearer "):].strip()
 
     if not token:
         raise HTTPException(status_code=401, detail="Token required")
 
     try:
         payload = decode_access_token(token)
-        user_id: str = payload.get("sub")
+        user_id = payload.get("sub")
+
         if not user_id:
             raise HTTPException(status_code=401, detail="Invalid token")
+
     except Exception:
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token",
+        )
 
     from app.services.auth_service import AuthService
-    user = AuthService.get_user_by_id(db=db, user_id=user_id)
+
+    user = AuthService.get_user_by_id(
+        db=db,
+        user_id=user_id,
+    )
+
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
+
     if not user.is_active:
         raise HTTPException(status_code=401, detail="Account disabled")
 
     return user
 
 
-def get_api_key(
+def resolve_api_keys(
     authorization: str = Header(...),
-    db: Session = Depends(get_db)
-) -> str:
+    db: Session = Depends(get_db),
+) -> List[UUID]:
     """
-    Validate an API key from header.
+    Resolve authorized API-key database IDs.
 
-    Supports:
-    - JWT token: decode to get user's API keys
-    - Raw API key (kvq_...): validate against APIKey table
-
-    Returns the raw API key string used to scope runs.
+    Dashboard JWT -> all API-key IDs belonging to the user,
+    including revoked keys, to preserve historical run visibility.
+    SDK API key -> the ID belonging to the validated API key.
     """
+
     if not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=401,
-            detail="Invalid authorization format. Use: Bearer <api_key>"
+            detail="Invalid authorization format",
         )
 
-    token = authorization.replace("Bearer ", "").strip()
-    if not token:
-        raise HTTPException(status_code=401, detail="API key required")
+    token = authorization[len("Bearer "):].strip()
 
-    # JWT from dashboard — get the user's first active API key
+    if not token:
+        raise HTTPException(
+            status_code=401,
+            detail="Token required",
+        )
+
+    # Dashboard authentication.
     if is_jwt_token(token):
         try:
             payload = decode_access_token(token)
             user_id = payload.get("sub")
+
+            if not user_id:
+                raise HTTPException(
+                    status_code=401,
+                    detail="Invalid token",
+                )
+
         except Exception:
-            raise HTTPException(status_code=401, detail="Invalid token")
-
-        from app.services.auth_service import AuthService
-        user = AuthService.get_user_by_id(db=db, user_id=user_id)
-        if not user:
-            raise HTTPException(status_code=401, detail="User not found")
-
-        # Return the user's key strings for scoping
-        active_keys = [k.key for k in user.api_keys if k.is_active]
-        if not active_keys:
             raise HTTPException(
-                status_code=403,
-                detail="No active API keys. Create one in your dashboard."
+                status_code=401,
+                detail="Invalid or expired token",
             )
-        # Return a sentinel that encodes all user keys
-        return f"__user__{user_id}"
-
-    # Raw API key from SDK — validate against database
-    from app.services.key_service import KeyService
-    key_record = KeyService.validate_api_key(db=db, raw_key=token)
-
-    if not key_record:
-        raise HTTPException(status_code=401, detail="Invalid API key")
-
-    return token
-
-
-def resolve_api_keys(
-    authorization: str = Header(...),
-    db: Session = Depends(get_db)
-) -> list[str]:
-    """
-    Resolve the list of API key strings to scope a query.
-
-    JWT → returns all user's active API key strings
-    Raw key → returns [that key string]
-    """
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Invalid authorization")
-
-    token = authorization.replace("Bearer ", "").strip()
-    if not token:
-        raise HTTPException(status_code=401, detail="Token required")
-
-    if is_jwt_token(token):
-        try:
-            payload = decode_access_token(token)
-            user_id = payload.get("sub")
-        except Exception:
-            raise HTTPException(status_code=401, detail="Invalid token")
 
         from app.services.auth_service import AuthService
-        user = AuthService.get_user_by_id(db=db, user_id=user_id)
+
+        user = AuthService.get_user_by_id(
+            db=db,
+            user_id=user_id,
+        )
+
         if not user:
-            raise HTTPException(status_code=401, detail="User not found")
+            raise HTTPException(
+                status_code=401,
+                detail="User not found",
+            )
 
-        active_keys = [k.key for k in user.api_keys if k.is_active]
-        if not active_keys:
-            return []
+        if not user.is_active:
+            raise HTTPException(
+                status_code=401,
+                detail="Account disabled",
+            )
 
-        return active_keys
+        return [
+            key.id
+            for key in user.api_keys
+        ]
 
-    # Raw API key
+    # SDK authentication.
     from app.services.key_service import KeyService
-    key_record = KeyService.validate_api_key(db=db, raw_key=token)
+
+    key_record = KeyService.validate_api_key(
+        db=db,
+        raw_key=token,
+    )
+
     if not key_record:
-        raise HTTPException(status_code=401, detail="Invalid API key")
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid API key",
+        )
 
-    return [token]
+    return [key_record.id]
 
 
-__all__ = ["get_db", "get_current_user", "get_api_key", "resolve_api_keys"]
+def get_sdk_api_key(
+    authorization: str = Header(...),
+    db: Session = Depends(get_db),
+) -> UUID:
+    """
+    Authenticate an active SDK API key.
+    Dashboard JWTs are not accepted for SDK write operations.
+    """
+
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid authorization format",
+        )
+
+    token = authorization[len("Bearer "):].strip()
+
+    if not token or is_jwt_token(token):
+        raise HTTPException(
+            status_code=401,
+            detail="An active Kivviq SDK API key is required",
+        )
+
+    from app.services.key_service import KeyService
+
+    key_record = KeyService.validate_api_key(
+        db=db,
+        raw_key=token,
+    )
+
+    if not key_record:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or revoked API key",
+        )
+
+    return key_record.id
+
+
+def get_api_key(
+    authorization: str = Header(...),
+    db: Session = Depends(get_db),
+) -> UUID:
+    """
+    Resolve one API-key ID.
+
+    Retained for compatibility with endpoints that require
+    a single API-key identifier.
+    """
+
+    key_ids = resolve_api_keys(
+        authorization=authorization,
+        db=db,
+    )
+
+    if not key_ids:
+        raise HTTPException(
+            status_code=403,
+            detail="No active API keys. Generate one in your dashboard.",
+        )
+
+    return key_ids[0]
+
+
+__all__ = [
+    "get_db",
+    "get_current_user",
+    "get_api_key",
+    "get_sdk_api_key",
+    "resolve_api_keys",
+]

@@ -140,7 +140,7 @@ class TestGetRun:
             f"/api/v1/runs/{run_id}",
             headers={"Authorization": "Bearer kvq_different_key"}
         )
-        assert response.status_code == 404
+        assert response.status_code == 401
 
 
 class TestUpdateRun:

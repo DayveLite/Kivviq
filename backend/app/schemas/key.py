@@ -1,28 +1,38 @@
+
 """
-Pydantic schemas for API key management
+Pydantic schemas for API key management.
 """
 
-from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
+from pydantic import BaseModel, Field
+
 
 class APIKeyCreate(BaseModel):
-    name: str = "Default"
+    name: str = Field(default="Default", min_length=1, max_length=100)
 
 
-class APIKeyResponse(BaseModel):
+class APIKeyCreateResponse(BaseModel):
     id: UUID
     name: str
     key: str
+    key_prefix: str
     is_active: bool
     created_at: datetime
     last_used_at: Optional[datetime] = None
 
-    model_config = {"from_attributes": True}
+
+class APIKeyListItem(BaseModel):
+    id: UUID
+    name: str
+    key_prefix: str
+    is_active: bool
+    created_at: datetime
+    last_used_at: Optional[datetime] = None
 
 
 class APIKeyListResponse(BaseModel):
-    keys: list[APIKeyResponse]
+    keys: list[APIKeyListItem]
     total: int

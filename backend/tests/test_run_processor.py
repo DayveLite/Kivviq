@@ -18,10 +18,16 @@ AUTH_HEADERS = {"Authorization": f"Bearer {PROCESSOR_TEST_KEY}"}
 
 
 @pytest.fixture
-def db():
+def db(test_api_key_id):
     session = SessionLocal()
+    session.api_key_id = test_api_key_id
+
     yield session
-    session.query(Run).filter(Run.api_key == PROCESSOR_TEST_KEY).delete()
+
+    session.query(Run).filter(
+        Run.api_key_id == test_api_key_id
+    ).delete(synchronize_session=False)
+
     session.commit()
     session.close()
 
@@ -35,35 +41,35 @@ class TestProcessRun:
 
     def test_returns_run_id(self, db):
         run = RunService.create_run(
-            db=db, name="test-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="test-agent", api_key_id=db.api_key_id
         )
         result = process_run(run)
         assert result["id"] == str(run.id)
 
     def test_returns_run_name(self, db):
         run = RunService.create_run(
-            db=db, name="my-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="my-agent", api_key_id=db.api_key_id
         )
         result = process_run(run)
         assert result["name"] == "my-agent"
 
     def test_returns_run_status(self, db):
         run = RunService.create_run(
-            db=db, name="test-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="test-agent", api_key_id=db.api_key_id
         )
         result = process_run(run)
         assert result["status"] == "running"
 
     def test_returns_empty_events_for_new_run(self, db):
         run = RunService.create_run(
-            db=db, name="test-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="test-agent", api_key_id=db.api_key_id
         )
         result = process_run(run)
         assert result["events"] == []
 
     def test_returns_summary_with_zero_counts(self, db):
         run = RunService.create_run(
-            db=db, name="test-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="test-agent", api_key_id=db.api_key_id
         )
         result = process_run(run)
         summary = result["summary"]
@@ -74,7 +80,7 @@ class TestProcessRun:
 
     def test_counts_llm_calls_in_summary(self, db):
         run = RunService.create_run(
-            db=db, name="test-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="test-agent", api_key_id=db.api_key_id
         )
         EventService.create_event(
             db=db, run_id=str(run.id),
@@ -92,7 +98,7 @@ class TestProcessRun:
 
     def test_counts_tool_calls_in_summary(self, db):
         run = RunService.create_run(
-            db=db, name="test-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="test-agent", api_key_id=db.api_key_id
         )
         EventService.create_event(
             db=db, run_id=str(run.id),
@@ -105,7 +111,7 @@ class TestProcessRun:
 
     def test_counts_errors_in_summary(self, db):
         run = RunService.create_run(
-            db=db, name="test-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="test-agent", api_key_id=db.api_key_id
         )
         EventService.create_event(
             db=db, run_id=str(run.id),
@@ -118,7 +124,7 @@ class TestProcessRun:
 
     def test_events_in_correct_order(self, db):
         run = RunService.create_run(
-            db=db, name="test-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="test-agent", api_key_id=db.api_key_id
         )
         EventService.create_event(
             db=db, run_id=str(run.id),
@@ -143,13 +149,13 @@ class TestProcessRun:
 
     def test_calculates_duration_ms(self, db):
         run = RunService.create_run(
-            db=db, name="test-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="test-agent", api_key_id=db.api_key_id
         )
         # Update with ended_at
         RunService.update_run(
             db=db,
             run_id=str(run.id),
-            api_key=PROCESSOR_TEST_KEY,
+            api_key_id=db.api_key_id,
             status="success"
         )
         db.refresh(run)
@@ -160,14 +166,14 @@ class TestProcessRun:
 
     def test_duration_none_when_not_ended(self, db):
         run = RunService.create_run(
-            db=db, name="test-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="test-agent", api_key_id=db.api_key_id
         )
         result = process_run(run)
         assert result["summary"]["duration_ms"] is None
 
     def test_event_payload_included(self, db):
         run = RunService.create_run(
-            db=db, name="test-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="test-agent", api_key_id=db.api_key_id
         )
         payload = {"model": "gpt-4", "tokens_in": 100}
         EventService.create_event(
@@ -182,7 +188,7 @@ class TestProcessRun:
 
     def test_event_has_id_as_string(self, db):
         run = RunService.create_run(
-            db=db, name="test-agent", api_key=PROCESSOR_TEST_KEY
+            db=db, name="test-agent", api_key_id=db.api_key_id
         )
         EventService.create_event(
             db=db, run_id=str(run.id),

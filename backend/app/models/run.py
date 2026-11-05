@@ -1,12 +1,18 @@
-"""
-Run model — represents one agent execution
-"""
 
 import uuid
 from datetime import datetime
-from sqlalchemy import Column, String, DateTime, Text, Enum as SAEnum
+
+from sqlalchemy import (
+    Column,
+    String,
+    DateTime,
+    Text,
+    Enum as SAEnum,
+    ForeignKey,
+)
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
+
 from app.db.base import Base
 
 
@@ -17,64 +23,69 @@ class Run(Base):
         UUID(as_uuid=True),
         primary_key=True,
         default=uuid.uuid4,
-        nullable=False
+        nullable=False,
     )
 
+    # Legacy plaintext API-key column. Retained for historical records.
     api_key = Column(
         String(255),
-        nullable=False,
-        index=True
+        nullable=True,
+        index=True,
+    )
+
+    # New relationship to the API key that created this run.
+    api_key_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("api_keys.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
     )
 
     name = Column(
         String(255),
-        nullable=False
+        nullable=False,
     )
 
     status = Column(
         SAEnum("running", "success", "error", name="run_status_enum"),
         nullable=False,
-        default="running"
+        default="running",
     )
 
-    # Named run_metadata in Python to avoid conflict with SQLAlchemy's Base.metadata
-    # Maps to column named "metadata" in the database
     run_metadata = Column(
         "metadata",
         JSONB,
         nullable=True,
-        default=dict
+        default=dict,
     )
 
     started_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow
+        default=datetime.utcnow,
     )
 
     ended_at = Column(
         DateTime,
-        nullable=True
+        nullable=True,
     )
 
     error_message = Column(
         Text,
-        nullable=True
+        nullable=True,
     )
 
     created_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow
+        default=datetime.utcnow,
     )
 
-    # Relationship to events
+    api_key_record = relationship("APIKey")
+
     events = relationship(
         "Event",
         back_populates="run",
         cascade="all, delete-orphan",
-        order_by="Event.timestamp"
+        order_by="Event.timestamp",
     )
-
-    def __repr__(self):
-        return f"<Run id={self.id} name={self.name} status={self.status}>"

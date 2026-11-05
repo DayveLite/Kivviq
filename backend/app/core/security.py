@@ -4,6 +4,7 @@ Security utilities — JWT tokens + password hashing + API key generation
 
 import secrets
 import string
+import hashlib
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -80,3 +81,12 @@ def generate_api_key() -> str:
     alphabet = string.ascii_letters + string.digits
     random_part = "".join(secrets.choice(alphabet) for _ in range(48))
     return f"kvq_{random_part}"
+
+def hash_api_key(raw_key: str) -> str:
+    """
+    Create a SHA-256 hash of an API key.
+
+    Only the hash is stored in the database.
+    The original secret is shown to the developer once.
+    """
+    return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()

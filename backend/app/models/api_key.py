@@ -1,6 +1,3 @@
-"""
-APIKey model — represents a Kivviq SDK API key
-"""
 
 import uuid
 from datetime import datetime
@@ -19,48 +16,63 @@ class APIKey(Base):
         UUID(as_uuid=True),
         primary_key=True,
         default=uuid.uuid4,
-        nullable=False
+        nullable=False,
     )
 
     user_id = Column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
-        index=True
+        index=True,
     )
 
+    # Legacy plaintext column: retained temporarily for compatibility.
+    # New API keys will leave this column NULL.
     key = Column(
         String(255),
         unique=True,
+        nullable=True,
+        index=True,
+    )
+
+    # SHA-256 hash of the API key secret.
+    key_hash = Column(
+        String(64),
+        unique=True,
         nullable=False,
-        index=True
+        index=True,
+    )
+
+    # Short, non-secret prefix displayed in the dashboard.
+    key_prefix = Column(
+        String(12),
+        nullable=False,
     )
 
     name = Column(
         String(100),
         nullable=False,
-        default="Default"
+        default="Default",
     )
 
     is_active = Column(
         Boolean,
         default=True,
-        nullable=False
+        nullable=False,
     )
 
     created_at = Column(
         DateTime,
         default=datetime.utcnow,
-        nullable=False
+        nullable=False,
     )
 
     last_used_at = Column(
         DateTime,
-        nullable=True
+        nullable=True,
     )
 
-    # Relationships
-    user = relationship("User", back_populates="api_keys")
-
-    def __repr__(self):
-        return f"<APIKey id={self.id} name={self.name} active={self.is_active}>"
+    user = relationship(
+        "User",
+        back_populates="api_keys",
+    )
