@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 128" width="520" height="128">
+<g transform="translate(0 0)">
+<rect width="128" height="128" rx="28" fill="#F7FAFF"/>
+<path d="M39 25 V103 M39 64 L91 29 M39 64 L91 99" fill="none" stroke="#2563EB" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="39" cy="25" r="8" fill="#0F172A"/><circle cx="91" cy="29" r="8" fill="#2563EB"/><circle cx="91" cy="99" r="8" fill="#2563EB"/>
+</g>
+<text x="154" y="86" font-family="Inter, ui-sans-serif, Arial, sans-serif" font-size="68" font-weight="650" letter-spacing="-3.5" fill="#101828">kivviq</text>
+</svg>

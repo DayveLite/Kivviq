@@ -1,5 +1,7 @@
+
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { useAuth } from '@/context/AuthContext'
 
@@ -7,26 +9,39 @@ export function Header() {
   const { user, signOut } = useAuth()
 
   return (
-    <header className="h-14 border-b border-slate-200 bg-white flex items-center px-6 shrink-0">
-      <Link href="/runs" className="flex items-center gap-2">
-        <span className="font-bold text-xl tracking-tight text-slate-900">
-          Kivviq
-        </span>
+    <header className="relative z-30 flex h-14 w-full shrink-0 items-center border-b border-slate-200/80 bg-white/95 px-3 sm:h-16 sm:px-6 lg:px-8">
+      <Link
+        href="/overview"
+        aria-label="Kivviq overview"
+        className="flex min-w-0 shrink-0 items-center"
+      >
+        <Image
+          src="/kivviq-logo.svg"
+          alt="Kivviq"
+          width={144}
+          height={40}
+          priority
+          className="h-8 w-auto object-contain sm:h-9"
+        />
       </Link>
 
-      <span className="ml-2.5 text-[10px] font-mono bg-blue-50 text-blue-600 border border-blue-100 px-1.5 py-0.5 rounded">
+      <span className="ml-3 shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 sm:px-2.5 sm:py-1 sm:text-[11px]">
         v0.1.0
       </span>
 
-      <div className="ml-auto flex items-center gap-5">
+      <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-5">
         {user && (
-          <span className="text-xs text-slate-400 hidden md:block font-mono">
+          <span
+            title={user.email}
+            className="hidden max-w-[220px] truncate text-sm text-slate-500 md:block lg:max-w-xs"
+          >
             {user.email}
           </span>
         )}
+
         <button
           onClick={signOut}
-          className="text-xs text-slate-500 hover:text-slate-900 transition-colors font-medium"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-blue-600 sm:px-3 sm:text-sm"
         >
           Sign out
         </button>
