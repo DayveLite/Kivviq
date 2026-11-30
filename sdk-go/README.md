@@ -1,6 +1,6 @@
 # kivviq (Go)
 
-    go get github.com/DayveLite/Kivviq/sdk-go
+    go get github.com/DayveLite/Kivviq/sdk-go@latest
 
 ```go
 c, _ := kivviq.New(kivviq.Options{}) // reads KIVVIQ_API_KEY, KIVVIQ_BACKEND_URL

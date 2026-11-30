@@ -1,15 +1,48 @@
 {
   "name": "kivviq",
   "version": "0.1.0",
-  "description": "See exactly what your AI agent did, step by step.",
+  "description": "See exactly what your AI agent did, step by step. Tracing for Anthropic, OpenAI and Gemini clients.",
+  "keywords": [
+    "ai",
+    "agents",
+    "observability",
+    "tracing",
+    "llm",
+    "anthropic",
+    "openai",
+    "gemini"
+  ],
+  "author": "David Adebiyi Adewale",
+  "license": "MIT",
+  "homepage": "https://kivviq.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DayveLite/Kivviq.git",
+    "directory": "sdk-typescript"
+  },
+  "bugs": {
+    "url": "https://github.com/DayveLite/Kivviq/issues"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist"],
-  "engines": { "node": ">=18" },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "tsc -p tsconfig.test.json && node --test dist-test/test/sdk.test.js"
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/test/sdk.test.js",
+    "prepublishOnly": "npm run build"
   },
-  "license": "MIT",
-  "devDependencies": { "@types/node": "^22.0.0", "typescript": "^5.4.0" }
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.4.0"
+  }
 }

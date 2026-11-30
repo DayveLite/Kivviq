@@ -1,0 +1,120 @@
+# Publishes an SDK when you push a tag. One tag prefix per registry:
+#
+#   py-v0.2.0       -> PyPI        (needs secret PYPI_API_TOKEN)
+#   npm-v0.1.0      -> npm         (needs secret NPM_TOKEN)
+#   nuget-v0.1.0    -> NuGet       (needs secret NUGET_API_KEY)
+#   java-v0.1.0     -> Maven Central (needs MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD,
+#                                     GPG_PRIVATE_KEY, GPG_PASSPHRASE)
+#   sdk-go/v0.1.0   -> Go (no secret: Go downloads straight from this repository)
+#
+# The version in the tag must match the version in the package. See docs/RELEASING.md.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "py-v*"
+      - "npm-v*"
+      - "nuget-v*"
+      - "java-v*"
+      - "sdk-go/v*"
+
+jobs:
+  python:
+    if: startsWith(github.ref_name, 'py-v')
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tag must match the package version
+        run: test "${GITHUB_REF_NAME#py-v}" = "$(cat VERSION)"
+      - run: |
+          pip install build twine
+          cd sdk
+          python -m build
+          twine check dist/*
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: sdk/dist/
+          password: ${{ secrets.PYPI_API_TOKEN }}
+
+  npm:
+    if: startsWith(github.ref_name, 'npm-v')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk-typescript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+      - name: Tag must match the package version
+        run: test "${GITHUB_REF_NAME#npm-v}" = "$(node -p "require('./package.json').version")"
+      - run: npm install
+      - run: npm test
+      - run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  nuget:
+    if: startsWith(github.ref_name, 'nuget-v')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk-dotnet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet test Kivviq.Tests
+      - run: dotnet pack Kivviq -c Release -o out -p:Version=${GITHUB_REF_NAME#nuget-v}
+      - run: dotnet nuget push "out/*.nupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+
+  java:
+    if: startsWith(github.ref_name, 'java-v')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk-java
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          server-id: central
+          server-username: MAVEN_CENTRAL_USERNAME
+          server-password: MAVEN_CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: GPG_PASSPHRASE
+      - name: Tag must match the pom version
+        run: test "${GITHUB_REF_NAME#java-v}" = "$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)"
+      - run: mvn -B -P release -DskipTests deploy
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+  go:
+    # Go has no upload step: the tag itself is the release. This job only
+    # asks the public Go proxy to fetch it now, so it is installable straight away.
+    if: startsWith(github.ref_name, 'sdk-go/v')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk-go
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - run: go test ./...
+      - run: |
+          version="${GITHUB_REF_NAME#sdk-go/}"
+          GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod go list -m "github.com/DayveLite/Kivviq/sdk-go@${version}"
