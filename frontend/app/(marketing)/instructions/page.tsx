@@ -1,6 +1,7 @@
 
 'use client'
 
+import { OPENAI_COMPATIBLE, PROVIDERS } from '@/lib/integrations'
 import { useState } from 'react'
 import Link from 'next/link'
 import { LandingNav } from '@/components/LandingNav'
@@ -171,8 +172,14 @@ const NAV_SECTIONS = [
             { id: 'trace-dec', label: '@trace decorator' },
             { id: 'manual', label: 'Manual logging' },
             { id: 'openai-hook', label: 'OpenAI hook' },
+            { id: 'providers', label: 'Supported models' },
+            { id: 'langchain', label: 'LangChain' },
             { id: 'event-types', label: 'Event types' },
         ],
+    },
+    {
+        title: 'Other Languages',
+        items: [{ id: 'languages', label: 'TypeScript, Go, Java, C#' }],
     },
     {
         title: 'Configuration',
@@ -309,9 +316,24 @@ export default function InstructionsPage() {
                             </p>
                             <Code filename="terminal" code={`pip install kivviq`} />
                             <p className="mb-2 mt-4 text-sm text-slate-500">
-                                If you are using OpenAI, install the OpenAI extras to enable auto-instrumentation:
+                                Add the extra for the model provider you use. Calls to that provider are
+                                then captured automatically:
                             </p>
-                            <Code filename="terminal" code={`pip install "kivviq[openai]"`} />
+                            <Code
+                                filename="terminal"
+                                code={`pip install "kivviq[openai]"
+pip install "kivviq[anthropic]"
+pip install "kivviq[gemini]"
+pip install "kivviq[mistral]"
+pip install "kivviq[ollama]"
+pip install "kivviq[bedrock]"
+pip install "kivviq[langchain]"
+pip install "kivviq[all]"      # everything above`}
+                            />
+                            <p className="mt-2 text-sm text-slate-500">
+                                Not using Python? See{' '}
+                                <a href="#languages" className="text-blue-600 hover:text-blue-700">other languages</a>.
+                            </p>
                             <Callout type="info">
                                 Kivviq never affects your agent logic. If the backend is unreachable,
                                 your code runs exactly as if Kivviq was not there.
@@ -482,7 +504,7 @@ result = my_agent("What is the capital of France?")`}
                             </p>
                             <div className="space-y-3">
                                 {[
-                                    { type: 'LLM_CALL', col: 'bg-blue-500', badge: 'bg-blue-100 text-blue-700', desc: 'A language model was called. Captured automatically for OpenAI. Payload includes model, tokens, latency, and response.' },
+                                    { type: 'LLM_CALL', col: 'bg-blue-500', badge: 'bg-blue-100 text-blue-700', desc: 'A language model was called. Captured automatically for the supported model providers. Payload includes provider, model, tokens, latency, and response.' },
                                     { type: 'TOOL_CALL', col: 'bg-purple-500', badge: 'bg-purple-100 text-purple-700', desc: 'An external tool or function was invoked. Log input, output, and duration.' },
                                     { type: 'USER_INPUT', col: 'bg-slate-400', badge: 'bg-slate-100 text-slate-600', desc: 'Input received from a user or external trigger. Log the message or query.' },
                                     { type: 'OUTPUT', col: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-700', desc: 'The agent produced a final response or result.' },
@@ -592,7 +614,7 @@ def my_agent(query: str) -> str:
                             <div className="mt-5 space-y-2">
                                 {[
                                     'A run is created in the backend when the function is called.',
-                                    'All OpenAI calls inside the function are captured automatically.',
+                                    'Calls to supported model providers inside the function are captured automatically.',
                                     'The run is ended with success when the function returns.',
                                     'The run is ended with error if the function raises an exception.',
                                     'Exceptions are always re-raised — the decorator never swallows them.',
@@ -708,6 +730,181 @@ def my_agent(question: str) -> str:
                                     </div>
                                 ))}
                             </div>
+                        </section>
+
+                        <section id="providers" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
+                                Supported models
+                            </h2>
+                            <p className="mb-4 mt-3 text-sm leading-relaxed text-slate-500">
+                                In Python, Kivviq records calls to these providers automatically inside a
+                                traced function. Install the matching extra, then use the provider&apos;s own
+                                client exactly as you do today. Every provider is recorded in the same
+                                format.
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                                {PROVIDERS.map((name) => (
+                                    <span key={name} className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700">
+                                        {name}
+                                    </span>
+                                ))}
+                            </div>
+                            <Code
+                                filename="agent.py"
+                                code={`import anthropic
+from kivviq import Kivviq
+
+kivviq = Kivviq(api_key="kvq_...")
+client = anthropic.Anthropic()
+
+@kivviq.trace
+def my_agent(question: str) -> str:
+    # Captured automatically — no extra code
+    message = client.messages.create(
+        model="claude-sonnet-4-5",
+        max_tokens=512,
+        messages=[{"role": "user", "content": question}],
+    )
+    return message.content[0].text`}
+                            />
+                            <h3 className="mb-2 mt-8 text-sm font-semibold text-slate-900">
+                                OpenAI-compatible services
+                            </h3>
+                            <p className="mb-2 text-sm leading-relaxed text-slate-500">
+                                {OPENAI_COMPATIBLE.join(', ')} and others speak the OpenAI API. Point the OpenAI
+                                client at them and Kivviq labels each call with the right provider name.
+                            </p>
+                            <Code
+                                filename="agent.py"
+                                code={`from openai import OpenAI
+
+client = OpenAI(base_url="https://api.deepseek.com", api_key="...")
+# Local models through Ollama work the same way:
+# client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")`}
+                            />
+                            <Callout type="info">
+                                Streaming responses and async provider clients are not captured yet.
+                                With Ollama, use <code className="rounded bg-slate-100 px-1 text-xs font-mono">ollama.Client().chat(...)</code>;
+                                the module-level <code className="rounded bg-slate-100 px-1 text-xs font-mono">ollama.chat(...)</code> shortcut is not recorded.
+                            </Callout>
+                        </section>
+
+                        <section id="langchain" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
+                                LangChain
+                            </h2>
+                            <p className="mb-4 mt-3 text-sm leading-relaxed text-slate-500">
+                                Model calls made through LangChain are already recorded by the provider
+                                support above. The callback handler adds the tool calls your agent makes.
+                            </p>
+                            <Code
+                                filename="agent.py"
+                                code={`from kivviq.integrations.langchain import KivviqCallbackHandler
+
+@kivviq.trace
+def run_agent(question: str):
+    return agent.invoke(
+        {"input": question},
+        config={"callbacks": [KivviqCallbackHandler()]},
+    )`}
+                            />
+                            <Callout type="info">
+                                CrewAI and PydanticAI have no dedicated Kivviq integration yet. Their model
+                                calls are captured when they use one of the supported provider libraries;
+                                their tool calls are not.
+                            </Callout>
+                        </section>
+
+                        <section id="languages" className="mb-14 scroll-mt-24 sm:mb-16">
+                            <h2 className="mb-1 border-b border-slate-100 pb-3 text-xl font-bold text-slate-900">
+                                TypeScript, Go, Java and C#
+                            </h2>
+                            <p className="mb-4 mt-3 text-sm leading-relaxed text-slate-500">
+                                These SDKs live in the{' '}
+                                <a href="https://github.com/DayveLite/Kivviq" className="text-blue-600 hover:text-blue-700">
+                                    Kivviq repository
+                                </a>{' '}
+                                and send the same runs and events to the same dashboard. They are not on
+                                npm, Maven or NuGet yet, so you use them from the source. Only TypeScript
+                                captures model calls automatically; in Go, Java and C# you record a model
+                                call with one line.
+                            </p>
+
+                            <h3 className="mb-1 mt-6 text-sm font-semibold text-slate-900">TypeScript / Node 18+</h3>
+                            <Code
+                                language="typescript"
+                                filename="terminal"
+                                code={`cd sdk-typescript && npm install && npm run build
+# then, in your project:
+npm install /path/to/Kivviq/sdk-typescript`}
+                            />
+                            <Code
+                                language="typescript"
+                                filename="agent.ts"
+                                code={`import Anthropic from "@anthropic-ai/sdk";
+import { Kivviq, wrapAnthropic } from "kivviq";
+
+const kivviq = new Kivviq({ apiKey: process.env.KIVVIQ_API_KEY });
+const claude = wrapAnthropic(new Anthropic());
+
+const agent = kivviq.trace("support-agent", async (question: string) => {
+  const reply = await claude.messages.create({
+    model: "claude-sonnet-4-5",
+    max_tokens: 512,
+    messages: [{ role: "user", content: question }],
+  });
+  return reply;
+});`}
+                            />
+                            <p className="mt-2 text-sm text-slate-500">
+                                Also available: <code className="rounded bg-slate-100 px-1 text-xs font-mono">wrapOpenAI</code> and{' '}
+                                <code className="rounded bg-slate-100 px-1 text-xs font-mono">wrapGemini</code>.
+                            </p>
+
+                            <h3 className="mb-1 mt-8 text-sm font-semibold text-slate-900">Go</h3>
+                            <Code
+                                language="go"
+                                filename="main.go"
+                                code={`// go get github.com/DayveLite/Kivviq/sdk-go@main
+c, _ := kivviq.New(kivviq.Options{}) // reads KIVVIQ_API_KEY and KIVVIQ_BACKEND_URL
+
+err := c.Trace(ctx, "support-agent", func(ctx context.Context, run *kivviq.Run) error {
+    run.LLMCall(ctx, kivviq.LLMCall{
+        Provider: "anthropic", Model: "claude-sonnet-4-5", Response: text,
+    })
+    return nil
+})`}
+                            />
+
+                            <h3 className="mb-1 mt-8 text-sm font-semibold text-slate-900">Java 17+</h3>
+                            <Code
+                                language="java"
+                                filename="Agent.java"
+                                code={`Kivviq k = Kivviq.fromEnv(); // KIVVIQ_API_KEY, KIVVIQ_BACKEND_URL
+
+String answer = k.trace("support-agent", () -> {
+    Run run = Kivviq.currentRun();
+    run.llmCall("anthropic", "claude-sonnet-4-5", text, tokensIn, tokensOut, ms, messages, null);
+    return text;
+});`}
+                            />
+
+                            <h3 className="mb-1 mt-8 text-sm font-semibold text-slate-900">C# / .NET 8</h3>
+                            <Code
+                                language="csharp"
+                                filename="Agent.cs"
+                                code={`var kivviq = new KivviqClient(); // reads KIVVIQ_API_KEY and KIVVIQ_BACKEND_URL
+
+var answer = await kivviq.TraceAsync("support-agent", async run =>
+{
+    await run.LlmCallAsync("anthropic", "claude-sonnet-4-5", text, tokensIn, tokensOut, ms);
+    return text;
+});`}
+                            />
+                            <Callout type="info">
+                                In every language, tracing never affects your program. If the Kivviq backend
+                                is unreachable, your code runs as if Kivviq was not there.
+                            </Callout>
                         </section>
 
                         <section id="event-types" className="mb-14 scroll-mt-24 sm:mb-16">
@@ -857,7 +1054,7 @@ PATCH /api/v1/runs/{id}
                                     },
                                     {
                                         q: 'Does Kivviq work with LangChain or CrewAI?',
-                                        a: 'Yes. The @trace decorator works with any Python function regardless of what AI framework is inside it. Native LangChain and CrewAI hooks are on the roadmap.',
+                                        a: 'Yes. The @trace decorator works with any Python function regardless of what AI framework is inside it. Model calls are captured through the provider libraries, and the LangChain callback handler adds tool calls. CrewAI has no dedicated integration yet.',
                                     },
                                     {
                                         q: 'Can I log events from async code?',
@@ -865,7 +1062,7 @@ PATCH /api/v1/runs/{id}
                                     },
                                     {
                                         q: 'My runs appear empty — no events showing.',
-                                        a: 'This means your agent ran but no events were logged. If you are using OpenAI, make sure you installed kivviq[openai] and that your OpenAI client is initialized inside or before the decorated function.',
+                                        a: 'This means your agent ran but no events were logged. Make sure you installed the extra for your model provider (for example kivviq[anthropic] or kivviq[openai]) and that you are calling that provider\u2019s own client inside the decorated function. Streaming responses are not captured yet.',
                                     },
                                     {
                                         q: 'How do I add context like environment or model name?',

@@ -32,7 +32,7 @@ export function LandingNav() {
         <div className="hidden md:flex items-center gap-8">
           {[
             { label: 'How it works', href: '/#how-it-works' },
-            { label: 'Docs',         href: '/docs' },
+            { label: 'Integrations', href: '/#integrations' },
             { label: 'Instructions', href: '/instructions' },
           ].map((item) => (
             <Link
