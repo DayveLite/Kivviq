@@ -21,5 +21,4 @@ Wrappers: `wrapAnthropic`, `wrapOpenAI`, `wrapGemini` (`@google/genai`).
 Telemetry failures never throw. Provider errors are recorded and re-thrown.
 Set `KIVVIQ_BACKEND_URL` to your deployed API.
 
-Verified: 6 tests against a mock backend and fake clients. Not yet run against the
-real provider SDKs or your live backend.
+Tested against a mock backend and fake provider clients in CI. Not yet run against the real provider SDKs.

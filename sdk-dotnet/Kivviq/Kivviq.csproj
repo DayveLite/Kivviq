@@ -8,5 +8,15 @@
     <PackageId>Kivviq</PackageId>
     <Version>0.1.0</Version>
     <Description>See exactly what your AI agent did, step by step.</Description>
+    <Authors>David Adebiyi Adewale</Authors>
+    <PackageTags>ai;agents;observability;tracing;llm</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://kivviq.vercel.app</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/DayveLite/Kivviq</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 </Project>

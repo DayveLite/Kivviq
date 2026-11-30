@@ -1,6 +1,14 @@
 # kivviq (Java 17+)
 
-Zero dependencies. Maven coordinates are not published yet; build from source with `mvn package`.
+Zero dependencies.
+
+```xml
+<dependency>
+  <groupId>io.github.dayvelite</groupId>
+  <artifactId>kivviq</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
 
 ```java
 Kivviq k = Kivviq.fromEnv(); // KIVVIQ_API_KEY, KIVVIQ_BACKEND_URL
