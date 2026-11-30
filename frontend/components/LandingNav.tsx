@@ -27,18 +27,6 @@ export function LandingNav() {
           <span className="font-bold text-xl tracking-tight text-white">
             Kivviq
           </span>
-          <span
-            className={`
-              text-[10px] font-mono px-1.5 py-0.5 rounded border
-              transition-colors duration-200
-              ${scrolled
-                ? 'bg-blue-50 text-blue-600 border-blue-100'
-                : 'bg-white/10 text-white/60 border-white/10'
-              }
-            `}
-          >
-            v0.1.0
-          </span>
         </Link>
 
         <div className="hidden md:flex items-center gap-8">

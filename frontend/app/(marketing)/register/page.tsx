@@ -40,9 +40,6 @@ export default function RegisterPage() {
         <div className="relative z-10 flex flex-col h-full p-10">
           <Link href="/" className="flex items-center gap-2">
             <span className="text-white font-bold text-xl tracking-tight">Kivviq</span>
-            <span className="text-[10px] font-mono text-white/30 border border-white/10 px-1.5 py-0.5 rounded">
-              v0.1.0
-            </span>
           </Link>
 
           <div className="flex-1 flex flex-col items-center justify-center">
@@ -51,7 +48,7 @@ export default function RegisterPage() {
                 Debug faster. Ship better.
               </h2>
               <p className="text-sm text-white/35">
-                Join developers who trace their AI agents with Kivviq.
+                Trace every step of your AI agents with Kivviq.
               </p>
             </div>
             <KivviqDemo />

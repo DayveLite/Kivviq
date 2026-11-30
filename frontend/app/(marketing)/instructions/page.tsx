@@ -869,7 +869,7 @@ PATCH /api/v1/runs/{id}
                                     },
                                     {
                                         q: 'How do I add context like environment or model name?',
-                                        a: 'Pass a metadata dict to start_run(). It appears in the run detail view and can be used for filtering in future versions.',
+                                        a: 'Pass a metadata dict to start_run(). It appears in the run detail view.',
                                     },
                                     {
                                         q: 'Is data shared between API keys?',

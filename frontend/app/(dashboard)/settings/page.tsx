@@ -91,15 +91,6 @@ export default function SettingsPage() {
                     </span>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between gap-3">
-                    <span className="text-sm text-slate-500">
-                        Version
-                    </span>
-
-                    <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-                        v0.1.0
-                    </span>
-                </div>
             </section>
 
         </div>
