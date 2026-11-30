@@ -8,13 +8,24 @@ If a package is not installed, its hook is silently skipped.
 Developer code is never affected.
 """
 
+import importlib
 import logging
 from typing import List, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from kivviq.run import Run
 
+from kivviq.integrations.context import clear_current_run, set_current_run
+
 logger = logging.getLogger("kivviq")
+
+_EXTRA_HOOKS = [
+    ("kivviq.integrations.anthropic.hook", "AnthropicHook", "Anthropic"),
+    ("kivviq.integrations.gemini.hook",    "GeminiHook",    "Gemini"),
+    ("kivviq.integrations.mistral.hook",   "MistralHook",   "Mistral"),
+    ("kivviq.integrations.ollama.hook",    "OllamaHook",    "Ollama"),
+    ("kivviq.integrations.bedrock.hook",   "BedrockHook",   "Bedrock"),
+]
 
 
 def install_hooks(run: "Run") -> List:
@@ -41,6 +52,20 @@ def install_hooks(run: "Run") -> List:
     except Exception as e:
         logger.warning(f"Kivviq: failed to install OpenAI hook: {e}")
 
+    # Other providers. Each is skipped silently when its package is missing.
+    for module, cls_name, label in _EXTRA_HOOKS:
+        try:
+            module_obj = importlib.import_module(module)
+            hook = getattr(module_obj, cls_name)(run)
+            if hook.install():
+                installed.append(hook)
+                logger.debug(f"Kivviq: {label} hook installed")
+        except ImportError:
+            pass
+        except Exception as e:
+            logger.warning(f"Kivviq: failed to install {label} hook: {e}")
+
+    set_current_run(run)
     return installed
 
 
@@ -51,6 +76,7 @@ def uninstall_hooks(hooks: List) -> None:
     Always called — even if the traced function raised an exception.
     Each hook is removed independently so one failure doesn't block others.
     """
+    clear_current_run()
     for hook in hooks:
         try:
             hook.uninstall()

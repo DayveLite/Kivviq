@@ -25,10 +25,6 @@ export function Header() {
         />
       </Link>
 
-      <span className="ml-3 shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 sm:px-2.5 sm:py-1 sm:text-[11px]">
-        v0.1.0
-      </span>
-
       <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-5">
         {user && (
           <span

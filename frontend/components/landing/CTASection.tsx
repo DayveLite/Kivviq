@@ -42,7 +42,6 @@ export function CTASection() {
             <Link href="/docs" className="hover:text-slate-700 transition-colors">Docs</Link>
             <Link href="/instructions" className="hover:text-slate-700 transition-colors">Instructions</Link>
             <Link href="/login"  className="hover:text-slate-700 transition-colors">Sign in</Link>
-            <span className="font-mono">v0.1.0</span>
           </div>
         </div>
       </footer>

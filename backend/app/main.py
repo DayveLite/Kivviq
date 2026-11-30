@@ -3,6 +3,7 @@ FastAPI application factory
 """
 
 import logging
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
@@ -10,7 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import DEBUG, ENV
 from app.api.v1 import runs, events
-from app.api.v1 import auth, keys
+from app.api.v1 import auth, keys, admin
 from app.middleware.logger import RequestLoggerMiddleware
 from app.middleware.error_handler import (
     http_exception_handler,
@@ -36,9 +37,15 @@ app = FastAPI(
 # ── CORS ──────────────────────────────────────────
 # Restrict in production — update ALLOWED_ORIGINS env var
 
+# Extra origins (for example your deployed dashboard) come from the
+# ALLOWED_ORIGINS env var, comma separated.
 ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+] + [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
 ]
 
 app.add_middleware(
@@ -62,6 +69,7 @@ app.include_router(auth.router,  prefix="/api/v1", tags=["auth"])
 app.include_router(keys.router,  prefix="/api/v1", tags=["keys"])
 app.include_router(runs.router,  prefix="/api/v1", tags=["runs"])
 app.include_router(events.router, prefix="/api/v1", tags=["events"])
+app.include_router(admin.router, prefix="/api/v1")
 
 
 @app.get("/health", tags=["system"])

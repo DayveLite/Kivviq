@@ -110,7 +110,7 @@ export function HeroSection() {
         {/* Badge */}
         <div className="inline-flex items-center gap-2 text-xs font-mono bg-white/5 text-white/50 border border-white/10 px-3 py-1.5 rounded-full mb-8">
           <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse-soft" />
-          Open source · v0.1.0
+          Open source
         </div>
 
         {/* Headline */}
