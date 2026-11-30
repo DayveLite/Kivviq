@@ -41,6 +41,30 @@ def install_hooks(run: "Run") -> List:
     except Exception as e:
         logger.warning(f"Kivviq: failed to install OpenAI hook: {e}")
 
+    # Anthropic hook
+    try:
+        from kivviq.integrations.anthropic.hook import AnthropicHook
+        hook = AnthropicHook(run)
+        if hook.install():
+            installed.append(hook)
+            logger.debug("Kivviq: Anthropic hook installed")
+    except ImportError:
+        pass  # anthropic not installed — skip silently
+    except Exception as e:
+        logger.warning(f"Kivviq: failed to install Anthropic hook: {e}")
+
+    # Gemini hook (google-genai)
+    try:
+        from kivviq.integrations.gemini.hook import GeminiHook
+        hook = GeminiHook(run)
+        if hook.install():
+            installed.append(hook)
+            logger.debug("Kivviq: Gemini hook installed")
+    except ImportError:
+        pass  # google-genai not installed — skip silently
+    except Exception as e:
+        logger.warning(f"Kivviq: failed to install Gemini hook: {e}")
+
     return installed
 
 
