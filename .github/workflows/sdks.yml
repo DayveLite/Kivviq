@@ -1,0 +1,79 @@
+name: SDKs
+
+on:
+  push:
+    paths: ["sdk/**", "sdk-typescript/**", "sdk-go/**", "sdk-java/**", "sdk-dotnet/**", ".github/workflows/sdks.yml"]
+  pull_request:
+    paths: ["sdk/**", "sdk-typescript/**", "sdk-go/**", "sdk-java/**", "sdk-dotnet/**", ".github/workflows/sdks.yml"]
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.12"]
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]" pytest
+      - run: python -m pytest -q --ignore=.venv-test --ignore=.venv-release-test
+
+  typescript:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk-typescript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm test
+      - run: npm run build
+
+  go:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk-go
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - run: go vet ./...
+      - run: go test ./...
+
+  java:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk-java
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: |
+          mkdir -p out
+          javac -d out $(find src -name "*.java")
+          java -cp out dev.kivviq.KivviqTest
+
+  dotnet:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk-dotnet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet test Kivviq.Tests
