@@ -24,4 +24,4 @@ RETRY_DELAY_SECONDS = 0.5
 
 # SDK metadata
 SDK_NAME = "kivviq"
-SDK_VERSION = "0.1.0"
+SDK_VERSION = "0.2.0"
