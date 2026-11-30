@@ -75,3 +75,6 @@ coverage/
 *.pid
 *.seed
 .tmp/
+# Local virtualenvs inside sdk/
+sdk/.venv-test/
+sdk/.venv-release-test/
