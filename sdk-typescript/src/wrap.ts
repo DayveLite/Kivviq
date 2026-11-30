@@ -3,6 +3,8 @@ import { buildLlmPayload, clipMessages, describeTools } from "./normalize";
 
 type Extract = {
   provider: string;
+  /** Optional: decide the provider label from the client (OpenAI-compatible services). */
+  providerFor?: (client: any) => string;
   request: (args: any[]) => Record<string, unknown>;
   response: (res: any) => Record<string, unknown>;
 };
@@ -16,6 +18,8 @@ function instrument(target: any, path: string[], ex: Extract) {
 
   parent[key] = async function (this: any, ...args: any[]) {
     const run = Kivviq.currentRun();
+    let provider = ex.provider;
+    try { if (ex.providerFor) provider = ex.providerFor(target); } catch { /* keep default */ }
     const t0 = Date.now();
     let result: any, error: unknown;
     try {
@@ -30,10 +34,10 @@ function instrument(target: any, path: string[], ex: Extract) {
           const req = ex.request(args);
           const res = error ? {} : ex.response(result);
           const payload = buildLlmPayload({
-            provider: ex.provider, ...req, ...res,
+            provider, ...req, ...res,
             duration_ms: Date.now() - t0, error,
           } as any);
-          await run.event("LLM_CALL", `${ex.provider}/${payload.model ?? "unknown"}`, payload as any);
+          await run.event("LLM_CALL", `${provider}/${payload.model ?? "unknown"}`, payload as any);
         } catch { /* telemetry must never break the call */ }
       }
     }
@@ -62,9 +66,32 @@ export function wrapAnthropic<T>(client: T): T {
   }) as T;
 }
 
+const COMPATIBLE_HOSTS: Record<string, string> = {
+  "api.deepseek.com": "deepseek",
+  "api.mistral.ai": "mistral",
+  "api.groq.com": "groq",
+  "api.together.xyz": "together",
+  "api.fireworks.ai": "fireworks",
+  "openrouter.ai": "openrouter",
+  "api.x.ai": "xai",
+  "api.perplexity.ai": "perplexity",
+};
+
+/** Label the provider from an OpenAI client's base URL. Defaults to "openai". */
+export function providerFromBaseUrl(baseUrl: unknown): string {
+  try {
+    const u = new URL(String(baseUrl));
+    if (COMPATIBLE_HOSTS[u.hostname]) return COMPATIBLE_HOSTS[u.hostname];
+    if (u.port === "11434") return "ollama";
+    if (u.hostname.endsWith(".openai.azure.com")) return "azure-openai";
+  } catch { /* not a URL */ }
+  return "openai";
+}
+
 export function wrapOpenAI<T>(client: T): T {
   return instrument(client, ["chat", "completions", "create"], {
     provider: "openai",
+    providerFor: (c) => providerFromBaseUrl(c?.baseURL),
     request: ([a = {}]) => {
       const msgs: any[] = a.messages ?? [];
       const sys = msgs.find((m) => m.role === "system" || m.role === "developer");

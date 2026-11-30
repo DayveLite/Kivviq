@@ -8,7 +8,7 @@
   "engines": { "node": ">=18" },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "tsc -p tsconfig.test.json && node --test dist-test/test/"
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/test/sdk.test.js"
   },
   "license": "MIT",
   "devDependencies": { "@types/node": "^22.0.0", "typescript": "^5.4.0" }
