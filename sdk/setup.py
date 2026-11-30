@@ -45,11 +45,31 @@ setup(
         "gemini": [
             "google-genai>=1.0.0",
         ],
+        # pip install kivviq[mistral]
+        "mistral": [
+            "mistralai>=1.0.0",
+        ],
+        # pip install kivviq[ollama]
+        "ollama": [
+            "ollama>=0.3.0",
+        ],
+        # pip install kivviq[bedrock]
+        "bedrock": [
+            "boto3>=1.34.0",
+        ],
+        # pip install kivviq[langchain]
+        "langchain": [
+            "langchain-core>=0.2.0",
+        ],
         # pip install kivviq[all]
         "all": [
             "openai>=1.0.0",
             "anthropic>=0.30.0",
             "google-genai>=1.0.0",
+            "mistralai>=1.0.0",
+            "ollama>=0.3.0",
+            "boto3>=1.34.0",
+            "langchain-core>=0.2.0",
         ],
         # pip install kivviq[dev]
         "dev": [

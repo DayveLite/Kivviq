@@ -38,6 +38,38 @@ logger = logging.getLogger("kivviq")
 _MAX_CONTENT_LENGTH = 2000
 
 
+# OpenAI-compatible services: the same client pointed at a different address.
+_COMPATIBLE_HOSTS = {
+    "api.deepseek.com":            "deepseek",
+    "api.mistral.ai":              "mistral",
+    "api.groq.com":                "groq",
+    "api.together.xyz":            "together",
+    "api.fireworks.ai":            "fireworks",
+    "openrouter.ai":               "openrouter",
+    "api.x.ai":                    "xai",
+    "api.perplexity.ai":           "perplexity",
+    "generativelanguage.googleapis.com": "gemini",
+    "api.anthropic.com":           "anthropic",
+}
+
+
+def _provider_from_base_url(base_url) -> str:
+    """Label the provider from the client's base URL. Defaults to "openai"."""
+    try:
+        text = str(base_url or "").lower()
+        host = text.split("://", 1)[-1].split("/", 1)[0]
+        hostname, _, port = host.partition(":")
+        if hostname in _COMPATIBLE_HOSTS:
+            return _COMPATIBLE_HOSTS[hostname]
+        if port == "11434":
+            return "ollama"
+        if hostname.endswith(".openai.azure.com"):
+            return "azure-openai"
+    except Exception:
+        pass
+    return "openai"
+
+
 class OpenAIHook:
     """
     Intercepts OpenAI chat completions and logs them as LLM_CALL events.
@@ -94,7 +126,11 @@ class OpenAIHook:
                         kwargs=kwargs,
                         response=response,
                         error=error,
-                        duration_ms=duration_ms
+                        duration_ms=duration_ms,
+                        base_url=getattr(
+                            getattr(self_client, "_client", None),
+                            "base_url", None
+                        ),
                     )
 
             # Apply patch at class level
@@ -142,7 +178,8 @@ def _capture_llm_call(
     kwargs: dict,
     response,
     error: Optional[Exception],
-    duration_ms: int
+    duration_ms: int,
+    base_url=None,
 ) -> None:
     """
     Build and log an LLM_CALL event from OpenAI call data.
@@ -154,8 +191,10 @@ def _capture_llm_call(
     try:
         model = kwargs.get("model", "unknown")
 
+        provider = _provider_from_base_url(base_url)
+
         payload = {
-            "provider":    "openai",
+            "provider":    provider,
             "model":       model,
             "duration_ms": duration_ms,
         }
@@ -195,7 +234,7 @@ def _capture_llm_call(
 
         run._log_event(
             event_type="LLM_CALL",
-            name=f"openai/{model}",
+            name=f"{provider}/{model}",
             payload=payload
         )
 
