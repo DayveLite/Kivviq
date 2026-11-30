@@ -12,11 +12,21 @@ Install the SDK:
 pip install kivviq
 ```
 
-For OpenAI auto-instrumentation:
+Add the extra for the model provider you use, and its calls are captured automatically:
 
 ```bash
-pip install "kivviq[openai]"
+pip install "kivviq[openai]"      # also DeepSeek, Groq, Together, ... via base_url
+pip install "kivviq[anthropic]"
+pip install "kivviq[gemini]"
+pip install "kivviq[mistral]"
+pip install "kivviq[ollama]"
+pip install "kivviq[bedrock]"
+pip install "kivviq[langchain]"   # adds tool calls from LangChain agents
+pip install "kivviq[all]"
 ```
+
+Other languages: [npm](https://www.npmjs.com/package/kivviq) (TypeScript/Node), Go, Java and C# SDKs live in the
+[repository](https://github.com/DayveLite/Kivviq).
 
 ## Quick Start
 
@@ -69,7 +79,8 @@ Kivviq captures execution information including:
 - Run duration
 - Execution status (success or error)
 - Error messages and types
-- OpenAI calls, when OpenAI instrumentation is enabled
+- Model calls (OpenAI, Anthropic, Gemini, Mistral, Ollama, Bedrock), when the provider is installed
+- Tool calls from LangChain agents, with `KivviqCallbackHandler`
 - Events logged manually through the SDK
 
 ## Event Types
