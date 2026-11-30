@@ -37,6 +37,20 @@ setup(
         "openai": [
             "openai>=1.0.0",
         ],
+        # pip install kivviq[anthropic]
+        "anthropic": [
+            "anthropic>=0.30.0",
+        ],
+        # pip install kivviq[gemini]
+        "gemini": [
+            "google-genai>=1.0.0",
+        ],
+        # pip install kivviq[all]
+        "all": [
+            "openai>=1.0.0",
+            "anthropic>=0.30.0",
+            "google-genai>=1.0.0",
+        ],
         # pip install kivviq[dev]
         "dev": [
             "pytest>=7.4.0",
