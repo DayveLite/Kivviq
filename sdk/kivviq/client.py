@@ -11,6 +11,7 @@ Usage:
         pass
 """
 
+import inspect
 import logging
 import os
 from functools import wraps
@@ -137,6 +138,33 @@ class Kivviq:
                 response = openai_client.chat.completions.create(...)
                 return response
         """
+        if inspect.iscoroutinefunction(func):
+            @wraps(func)
+            async def async_wrapper(*args, **kwargs):
+                run = self.start_run(name=func.__name__)
+
+                if run is None:
+                    return await func(*args, **kwargs)
+
+                hooks = install_hooks(run)
+
+                try:
+                    result = await func(*args, **kwargs)
+                    run.end(status="success")
+                    return result
+
+                except Exception as e:
+                    run.end(
+                        status="error",
+                        error_message=f"{type(e).__name__}: {str(e)}"
+                    )
+                    raise
+
+                finally:
+                    uninstall_hooks(hooks)
+
+            return async_wrapper
+
         @wraps(func)
         def wrapper(*args, **kwargs):
             run = self.start_run(name=func.__name__)
