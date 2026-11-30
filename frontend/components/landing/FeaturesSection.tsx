@@ -37,8 +37,8 @@ export function FeaturesSection() {
         />
         <Feature
           icon="⚡"
-          title="OpenAI auto-instrumentation"
-          description="Add @trace and every OpenAI API call inside your function is captured automatically."
+          title="Works with your model provider"
+          description="OpenAI, Anthropic, Gemini, Mistral, Ollama and Bedrock are captured automatically in Python. Add @trace and you are done."
         />
         <Feature
           icon="🔍"

@@ -123,7 +123,7 @@ export function HeroSection() {
 
         <p className="text-lg text-white/50 mb-10 max-w-xl leading-relaxed">
           Kivviq captures every LLM call, tool call, and response in your
-          Python AI agent — automatically — and shows you a complete
+          AI agent, whichever model it talks to, and shows you a complete
           execution timeline.
         </p>
 

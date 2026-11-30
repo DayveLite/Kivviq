@@ -56,7 +56,7 @@ export default function RegisterPage() {
 
           <div className="space-y-2.5">
             {[
-              'Automatic OpenAI instrumentation',
+              'Automatic capture for OpenAI, Anthropic, Gemini and more',
               'Full execution timeline in seconds',
               'Token and latency tracking per step',
             ].map((item) => (

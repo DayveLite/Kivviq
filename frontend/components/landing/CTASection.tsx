@@ -11,7 +11,7 @@ export function CTASection() {
             Start tracing your agents today.
           </h2>
           <p className="text-white/40 mb-10 text-sm leading-relaxed">
-            Free. Open source. Works with any Python AI agent.
+            Free. Open source. Works with the major AI model providers.
             No credit card required.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
@@ -39,7 +39,6 @@ export function CTASection() {
             <span className="text-xs text-slate-400">AI Agent Observability</span>
           </div>
           <div className="flex items-center gap-6 text-xs text-slate-400">
-            <Link href="/docs" className="hover:text-slate-700 transition-colors">Docs</Link>
             <Link href="/instructions" className="hover:text-slate-700 transition-colors">Instructions</Link>
             <Link href="/login"  className="hover:text-slate-700 transition-colors">Sign in</Link>
           </div>

@@ -34,7 +34,7 @@ export function HowItWorksSection() {
             number="01"
             title="Install"
             code="pip install kivviq"
-            description="One package. No config files. No changes to your existing code."
+            description="One package. No config files. No changes to your existing code. TypeScript, Go, Java and C# SDKs are available from GitHub."
           />
           <Step
             number="02"
