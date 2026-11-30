@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Kivviq</AssemblyName>
+    <RootNamespace>Kivviq</RootNamespace>
+    <PackageId>Kivviq</PackageId>
+    <Version>0.1.0</Version>
+    <Description>See exactly what your AI agent did, step by step.</Description>
+  </PropertyGroup>
+</Project>
