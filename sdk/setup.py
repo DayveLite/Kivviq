@@ -3,7 +3,7 @@ from setuptools import setup, find_packages
 # Read version from VERSION file at root
 import os
 
-version = "0.1.0"
+version = "0.2.0"
 version_file = os.path.join(
     os.path.dirname(__file__), "..", "VERSION"
 )
@@ -85,11 +85,18 @@ setup(
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
+        "Programming Language :: Python :: 3.13",
         "Topic :: Software Development :: Libraries :: Python Modules",
         "Topic :: System :: Monitoring",
     ],
+    project_urls={
+        "Homepage": "https://kivviq.vercel.app",
+        "Source": "https://github.com/DayveLite/Kivviq",
+        "Issues": "https://github.com/DayveLite/Kivviq/issues",
+    },
     keywords=[
-        "ai", "agents", "observability", "tracing",
-        "openai", "langchain", "llm", "debugging"
+        "ai", "agents", "observability", "tracing", "llm", "debugging",
+        "openai", "anthropic", "gemini", "mistral", "ollama", "bedrock",
+        "langchain",
     ],
 )

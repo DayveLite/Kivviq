@@ -4,6 +4,23 @@ All notable changes to Kivviq are documented here.
 
 ---
 
+## [0.2.0] — 2026-11-30
+
+### SDK
+- Model call capture for Anthropic, Google Gemini, Mistral, Ollama and Amazon Bedrock,
+  in one shared format. New extras: `anthropic`, `gemini`, `mistral`, `ollama`, `bedrock`,
+  `langchain`, `all`.
+- OpenAI-compatible services (DeepSeek, Groq, Together, Fireworks, OpenRouter, xAI,
+  Perplexity, Azure OpenAI, Ollama) are labelled by their base URL.
+- LangChain callback handler that records tool calls.
+- `@trace` now works on `async def` functions.
+- SDKs for TypeScript, Go, Java and C#.
+
+### Dashboard
+- Private signups page for administrators.
+
+---
+
 ## [0.1.0] — 2026-06-14
 
 ### First release — Kivviq V1
