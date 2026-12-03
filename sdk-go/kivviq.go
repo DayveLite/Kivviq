@@ -27,7 +27,7 @@ const (
 )
 
 // Options configures a Client. APIKey falls back to KIVVIQ_API_KEY and
-// BackendURL to KIVVIQ_BACKEND_URL, then http://localhost:8000.
+// BackendURL to KIVVIQ_BACKEND_URL, then the hosted Kivviq backend.
 type Options struct {
 	APIKey     string
 	BackendURL string
@@ -59,7 +59,7 @@ func New(opts Options) (*Client, error) {
 		base = os.Getenv("KIVVIQ_BACKEND_URL")
 	}
 	if base == "" {
-		base = "http://localhost:8000"
+		base = "https://kivviq.ethiodeploy.app"
 	}
 	hc := opts.HTTPClient
 	if hc == nil {

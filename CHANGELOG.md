@@ -1,72 +1,40 @@
 # Changelog
 
-All notable changes to Kivviq are documented here.
-
----
+All notable changes to the Kivviq SDKs are documented here.
 
 ## [0.2.0] — 2026-11-30
 
-### SDK
-- Model call capture for Anthropic, Google Gemini, Mistral, Ollama and Amazon Bedrock,
-  in one shared format. New extras: `anthropic`, `gemini`, `mistral`, `ollama`, `bedrock`,
-  `langchain`, `all`.
-- OpenAI-compatible services (DeepSeek, Groq, Together, Fireworks, OpenRouter, xAI,
-  Perplexity, Azure OpenAI, Ollama) are labelled by their base URL.
-- LangChain callback handler that records tool calls.
-- `@trace` now works on `async def` functions.
-- SDKs for TypeScript, Go, Java and C#.
+### Python SDK
+- Added automatic model-call capture for Anthropic, Google Gemini, Mistral, Ollama, and Amazon Bedrock.
+- Added optional dependencies for provider integrations.
+- Added provider identification for OpenAI-compatible services, including DeepSeek, Groq, Together, Fireworks, OpenRouter, xAI, Perplexity, Azure OpenAI, and Ollama.
+- Added support for tracing asynchronous Python functions with `@trace`.
 
-### Dashboard
-- Private signups page for administrators.
-
----
+### Additional SDKs
+- Introduced the TypeScript SDK.
+- Introduced the Go SDK.
+- Introduced the Java SDK.
+- Introduced the C# SDK.
 
 ## [0.1.0] — 2026-06-14
 
-### First release — Kivviq V1
+### Initial Python SDK Release
+Introduced the Kivviq Python SDK for AI agent execution observability.
 
-This is the first release of Kivviq. It answers one question:
+### Features
+- `Kivviq` client with API key and backend URL configuration.
+- `@trace` decorator for automatic function execution tracing.
+- `start_run()` for manually creating agent runs.
+- `run.log()` for recording custom events.
+- `run.end()` for completing runs with success or error status.
+- OpenAI automatic instrumentation.
+- Execution event categorization.
 
-> What happened inside my AI agent?
+### Event Types
+- `LLM_CALL` — Language model invocation.
+- `TOOL_CALL` — External tool invocation.
+- `USER_INPUT` — User input or custom logged activity.
+- `OUTPUT` — Agent output.
+- `ERROR` — Error activity.
 
-### What's included
-
-#### SDK (`pip install kivviq`)
-- `Kivviq` class with `api_key` and `backend_url` configuration
-- `@trace` decorator — automatically traces any Python function
-- `start_run()` — manually start a run
-- `run.end()` — manually end a run
-- `run._log_event()` — log any event inside a run
-- OpenAI auto-instrumentation — automatically captures all
-  `client.chat.completions.create()` calls
-
-#### Backend API (FastAPI)
-- `POST /api/v1/runs` — create a run
-- `GET /api/v1/runs` — list all runs (scoped to API key)
-- `GET /api/v1/runs/{run_id}` — get a run with full timeline
-- `POST /api/v1/runs/{run_id}/events` — log an event
-- `PATCH /api/v1/runs/{run_id}` — end a run
-
-#### Dashboard (Next.js)
-- Runs list — see all agent runs
-- Run timeline — see every step of an agent run
-- Event cards — LLM calls, tool calls, user input, output, errors
-- Status badges — running, success, error
-- Auto-polling — new runs appear automatically
-
-#### Event Types
-- `LLM_CALL` — language model was called
-- `TOOL_CALL` — external tool was invoked
-- `USER_INPUT` — input from the user
-- `OUTPUT` — agent produced a final response
-- `ERROR` — something went wrong
-
-### What's not included (coming in V2+)
-- AI explanations ("why did it fail?")
-- Failure clustering
-- Cost analytics
-- TypeScript SDK
-- LangChain integration
-- CrewAI integration
-- Multi-user support
-- Organizations
+For installation and usage instructions, see the [Python SDK Reference](docs/SDK.md).

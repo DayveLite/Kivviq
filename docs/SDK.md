@@ -1,294 +1,219 @@
-# SDK Reference
+# Kivviq Python SDK Reference
 
-Complete reference for the Kivviq Python SDK.
-
----
+The Kivviq Python SDK provides tools for tracing AI agent execution and recording activity, including model calls, tool calls, custom events, and errors.
 
 ## Installation
+
+Install the base SDK:
 
 ```bash
 pip install kivviq
 ```
 
-With OpenAI support:
+Install optional integrations:
 
 ```bash
 pip install "kivviq[openai]"
+pip install "kivviq[anthropic]"
+pip install "kivviq[gemini]"
+pip install "kivviq[mistral]"
+pip install "kivviq[ollama]"
+pip install "kivviq[bedrock]"
 ```
 
----
+To install all supported optional integrations:
+
+```bash
+pip install "kivviq[all]"
+```
 
 ## Configuration
 
-### Option 1: Explicit initialization (recommended)
+The SDK requires a Kivviq API key.
 
-```python
-from kivviq import Kivviq
-
-kivviq = Kivviq(
-    api_key="kvq_your_key_here",
-    backend_url="http://localhost:8000"  # optional
-)
-```
-
-### Option 2: Environment variables
+Set it using the `KIVVIQ_API_KEY` environment variable:
 
 ```bash
-export KIVVIQ_API_KEY=kvq_your_key_here
-export KIVVIQ_BACKEND_URL=http://localhost:8000
+export KIVVIQ_API_KEY=your_api_key
 ```
 
-```python
-from kivviq import trace
+On Windows PowerShell:
 
-@trace
-def my_agent():
-    ...
+```powershell
+$env:KIVVIQ_API_KEY="your_api_key"
 ```
 
-### Configuration options
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `api_key` | str | `KIVVIQ_API_KEY` env var | Required. Your Kivviq API key. |
-| `backend_url` | str | `http://localhost:8000` | Kivviq backend URL. |
-
----
-
-## `@trace` Decorator
-
-The simplest way to use Kivviq.
+You can also provide the API key directly:
 
 ```python
 from kivviq import Kivviq
 
-kivviq = Kivviq(api_key="kvq_xxx")
+kivviq = Kivviq(api_key="your_api_key")
+```
+
+### Backend URL
+
+The default backend is:
+
+`https://kivviq.ethiodeploy.app`
+
+To use a custom backend, set `KIVVIQ_BACKEND_URL`:
+
+```bash
+export KIVVIQ_BACKEND_URL=https://your-backend.example.com
+```
+
+You can also pass `backend_url` when creating the client:
+
+```python
+kivviq = Kivviq(
+    api_key="your_api_key",
+    backend_url="https://your-backend.example.com"
+)
+```
+
+The configuration priority is:
+
+1. Explicit constructor argument.
+2. Environment variable.
+3. Default hosted backend URL.
+
+## Automatic Tracing
+
+Use the `@kivviq.trace` decorator to trace a function.
+
+```python
+from kivviq import Kivviq
+
+kivviq = Kivviq()
 
 @kivviq.trace
-def my_agent(question: str) -> str:
-    # Your agent code here
-    return "answer"
-
-my_agent("What is 2 + 2?")
-```
-
-What happens automatically:
-- A run is created in the backend when the function starts
-- All OpenAI calls inside the function are captured
-- Run ends with `success` when the function returns
-- Run ends with `error` if the function raises an exception
-- Exceptions are always re-raised (never swallowed)
-
-### Standalone `@trace`
-
-Works without explicit initialization if `KIVVIQ_API_KEY` is set:
-
-```python
-from kivviq import trace
-
-@trace
 def my_agent():
-    ...
+    return "Agent execution completed"
+
+result = my_agent()
+print(result)
+
+kivviq.close()
 ```
 
----
+The SDK records execution information and supported integration activity within the traced function.
 
-## Manual Run Management
+### Asynchronous Functions
 
-For more control over what gets logged.
+The SDK also supports asynchronous functions.
 
 ```python
+import asyncio
 from kivviq import Kivviq
 
-kivviq = Kivviq(api_key="kvq_xxx")
+kivviq = Kivviq()
 
-# Start a run
-run = kivviq.start_run(
-    name="my-agent",
-    metadata={
-        "environment": "production",
-        "model": "gpt-4",
-        "agent_version": "1.0.0"
-    }
-)
+@kivviq.trace
+async def my_agent():
+    await asyncio.sleep(1)
+    return "Async execution completed"
 
-# Log events
-run._log_event(
-    event_type="USER_INPUT",
-    name="user_question",
-    payload={"message": "What is the capital of France?"}
-)
+async def main():
+    result = await my_agent()
+    print(result)
+    kivviq.close()
 
-run._log_event(
-    event_type="LLM_CALL",
-    name="openai_gpt4",
-    payload={
-        "model": "gpt-4",
-        "tokens_in": 25,
-        "tokens_out": 10,
-        "duration_ms": 1200,
-        "response": "Paris"
-    }
-)
-
-run._log_event(
-    event_type="OUTPUT",
-    name="agent_response",
-    payload={"message": "The capital of France is Paris."}
-)
-
-# End the run
-run.end(status="success")
+asyncio.run(main())
 ```
 
----
+## Manual Tracing
+
+You can create and manage runs manually.
+
+### Start a Run
+
+```python
+run = kivviq.start_run(
+    name="research_agent",
+    metadata={"task": "market research"}
+)
+```
+
+### Log Custom Events
+
+```python
+if run:
+    run.log(
+        "Research started",
+        metadata={"source": "manual"}
+    )
+```
+
+### End a Run
+
+```python
+if run:
+    run.end(status="success")
+```
+
+For failed executions:
+
+```python
+if run:
+    run.end(
+        status="error",
+        error_message="Research execution failed"
+    )
+```
 
 ## Event Types
 
-| Type | When to use |
-|------|-------------|
-| `LLM_CALL` | An AI model was called |
-| `TOOL_CALL` | An external tool or function was called |
-| `USER_INPUT` | Input was received from a user |
-| `OUTPUT` | Agent produced a final response |
-| `ERROR` | Something went wrong |
+The SDK supports the following event categories:
 
----
+| Event Type | Description |
+|---|---|
+| `LLM_CALL` | Language model invocation |
+| `TOOL_CALL` | Tool execution |
+| `USER_INPUT` | User input or custom logged activity |
+| `OUTPUT` | Agent output |
+| `ERROR` | Error activity |
 
-## Payload Fields
+## Supported Integrations
 
-The `payload` dict can contain any data. Common fields by event type:
+The Python SDK provides automatic instrumentation for supported integrations:
 
-### `LLM_CALL`
+- OpenAI
+- Anthropic
+- Google Gemini
+- Mistral
+- Ollama
+- Amazon Bedrock
 
-```python
-{
-    "model": "gpt-4",
-    "tokens_in": 125,
-    "tokens_out": 302,
-    "tokens_total": 427,
-    "duration_ms": 2300,
-    "messages": [{"role": "user", "content": "..."}],
-    "response": "..."
-}
-```
+Install the corresponding optional dependency to enable an integration.
 
-### `TOOL_CALL`
+## Reliability and Error Handling
 
-```python
-{
-    "tool": "search_flights",
-    "input": {"origin": "NYC", "destination": "LA"},
-    "output": {"flights": 3, "cheapest": "$245"},
-    "duration_ms": 800
-}
-```
+The SDK is designed to minimize interference with agent execution.
 
-### `USER_INPUT`
+- If the backend is unavailable, your agent function can still execute.
+- Exceptions from your agent function are re-raised.
+- Instrumentation hooks are cleaned up after traced execution.
+- Missing optional provider packages are skipped.
+- HTTP requests use a five-second timeout.
+- Supported retryable requests have one retry.
+
+## Closing the Client
+
+Close the client when tracing is complete:
 
 ```python
-{
-    "message": "Find the cheapest flight from NYC to LA"
-}
+kivviq.close()
 ```
 
-### `OUTPUT`
+## Public Exports
 
-```python
-{
-    "message": "The cheapest flight is United at $245."
-}
-```
+The package exposes:
 
-### `ERROR`
-
-```python
-{
-    "error_type": "TimeoutError",
-    "message": "Tool timed out after 5s",
-    "traceback": "..."
-}
-```
-
----
-
-## OpenAI Auto-Instrumentation
-
-When using `@trace`, OpenAI calls are captured automatically.
-
-```python
-from openai import OpenAI
-from kivviq import Kivviq
-
-kivviq = Kivviq(api_key="kvq_xxx")
-client = OpenAI()
-
-@kivviq.trace
-def my_agent():
-    # This call is automatically captured as a LLM_CALL event
-    response = client.chat.completions.create(
-        model="gpt-4",
-        messages=[{"role": "user", "content": "Hello"}]
-    )
-    return response.choices[0].message.content
-```
-
-The following is captured automatically:
-- Model name
-- Token usage (in, out, total)
-- Latency (ms)
-- Input messages
-- Response content
-
----
-
-## Error Handling
-
-### Backend unreachable
-
-If the backend is down, your agent still runs normally.
-Tracing is silently disabled.
-
-```python
-@kivviq.trace
-def my_agent():
-    # Even if backend is down, this runs normally
-    return "result"
-```
-
-### Exceptions
-
-Exceptions inside traced functions are always re-raised.
-Kivviq never swallows errors.
-
-```python
-@kivviq.trace
-def my_agent():
-    raise ValueError("Something broke")
-
-# ValueError is raised here as normal
-# Run is marked as "error" in the dashboard
-my_agent()
-```
-
----
-
-## Run Metadata
-
-Pass metadata to provide context in the dashboard.
-
-```python
-run = kivviq.start_run(
-    name="flight-finder",
-    metadata={
-        "environment": "production",
-        "model": "gpt-4o-mini",
-        "agent_version": "2.1.0",
-        "python_version": "3.11",
-        "user_id": "user_123"
-    }
-)
-```
-
-Metadata appears in the run detail view and can be
-used for filtering in future versions.
+| Export | Description |
+|---|---|
+| `Kivviq` | Main SDK client |
+| `trace` | Standalone tracing decorator |
+| `Run` | Run management |
+| `EventType` | Event categories |
+| `__version

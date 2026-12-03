@@ -39,7 +39,7 @@ export class Kivviq {
     const key = opts.apiKey ?? process.env.KIVVIQ_API_KEY;
     if (!key) throw new Error("Kivviq: apiKey is required (or set KIVVIQ_API_KEY)");
     this.apiKey = key;
-    this.base = (opts.backendUrl ?? process.env.KIVVIQ_BACKEND_URL ?? "http://localhost:8000").replace(/\/+$/, "");
+    this.base = (opts.backendUrl ?? process.env.KIVVIQ_BACKEND_URL ?? "https://kivviq.ethiodeploy.app").replace(/\/+$/, "");
     this.timeoutMs = opts.timeoutMs ?? 5000;
     this.onError = opts.onError ?? (() => {});
   }

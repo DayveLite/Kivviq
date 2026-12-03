@@ -1,140 +1,127 @@
-# Quick Start
+# Kivviq SDK Quick Start
 
-Get Kivviq running in under 5 minutes.
+Get started with Kivviq in a few minutes.
 
----
+Kivviq provides execution observability for AI agents, helping developers understand what happens during agent execution.
 
 ## Prerequisites
 
 - Python 3.9+
-- Node.js 18+
-- Docker Desktop
+- A Kivviq API key
 
----
+## 1. Install the SDK
 
-## Step 1: Clone and set up
-
-```bash
-git clone https://github.com/yourusername/kivviq.git
-cd kivviq
-
-# Copy environment file
-cp .env.example .env
-
-# Create Python virtual environment
-python -m venv venv
-
-# Activate (Mac/Linux)
-source venv/bin/activate
-
-# Activate (Windows)
-venv\Scripts\activate
-```
-
----
-
-## Step 2: Start the database
+Install the Python SDK:
 
 ```bash
-docker-compose up -d
+pip install kivviq
 ```
 
-Verify it is running:
+For automatic OpenAI instrumentation:
 
 ```bash
-docker ps | grep postgres
-# Should show: kivviq-postgres  Up
+pip install "kivviq[openai]"
 ```
 
----
+## 2. Configure your API key
 
-## Step 3: Start the backend
+Set your API key as an environment variable.
+
+**macOS / Linux:**
 
 ```bash
-cd backend
-pip install -r requirements.txt
-alembic upgrade head
-python main.py
+export KIVVIQ_API_KEY=your_api_key
 ```
 
-Verify it is running:
+**Windows PowerShell:**
 
-```bash
-# Mac/Linux
-curl http://localhost:8000/health
-
-# Windows PowerShell
-Invoke-WebRequest -Uri "http://localhost:8000/health" | Select-Object -ExpandProperty Content
+```powershell
+$env:KIVVIQ_API_KEY="your_api_key"
 ```
 
-Expected:
-```json
-{"status": "healthy", "service": "kivviq-api", "version": "0.1.0"}
-```
+The SDK automatically uses Kivviq's hosted backend:
 
----
+`https://kivviq.ethiodeploy.app`
 
-## Step 4: Start the dashboard
+No local backend or dashboard installation is required.
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+## 3. Trace your first agent
 
-Open: http://localhost:3000
-
----
-
-## Step 5: Install the SDK
-
-```bash
-# From root directory with venv active
-pip install -e sdk/
-```
-
----
-
-## Step 6: Run your first trace
-
-Create a file `test_agent.py`:
+Create a Python file named `my_agent.py`:
 
 ```python
-import os
 from kivviq import Kivviq
 
-kivviq = Kivviq(
-    api_key=os.getenv("KIVVIQ_API_KEY", "kvq_test_123456"),
-    backend_url="http://localhost:8000"
-)
+kivviq = Kivviq()
 
 @kivviq.trace
-def my_first_agent():
-    return "Hello from Kivviq!"
+def my_agent():
+    return "Hello from my AI agent!"
 
-result = my_first_agent()
-print(f"Result: {result}")
-print("Open http://localhost:3000 to see the trace.")
+result = my_agent()
+
+print(result)
+
+kivviq.close()
 ```
 
 Run it:
 
 ```bash
-python test_agent.py
+python my_agent.py
 ```
 
----
+## 4. Instrument OpenAI calls
 
-## Step 7: See the trace
+Install the OpenAI integration:
 
-Open http://localhost:3000/runs
+```bash
+pip install "kivviq[openai]"
+```
 
-You should see your first run. Click it to see the timeline.
+Example:
 
----
+```python
+from openai import OpenAI
+from kivviq import Kivviq
+
+client = OpenAI()
+kivviq = Kivviq()
+
+@kivviq.trace
+def my_agent():
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "user", "content": "Explain AI agents briefly."}
+        ]
+    )
+
+    return response.choices[0].message.content
+
+print(my_agent())
+
+kivviq.close()
+```
+
+OpenAI calls made inside the traced function are automatically captured.
+
+## 5. Explore the SDK
+
+Kivviq supports multiple integrations, including:
+
+- OpenAI
+- Anthropic
+- Gemini
+- Mistral
+- Ollama
+- Amazon Bedrock
+
+Install the relevant integration using its optional dependency.
 
 ## Next Steps
 
-- [SDK Reference](SDK.md) — learn all SDK features
-- [API Reference](API.md) — REST API documentation
-- [Architecture](ARCHITECTURE.md) — understand how it works
+- [SDK Reference](SDK.md) — Explore SDK configuration, tracing and events.
+- [Release Guide](RELEASING.md) — Learn about SDK publishing and releases.
+
+For other supported languages, explore the TypeScript, Go, Java and C# SDKs in this repository.

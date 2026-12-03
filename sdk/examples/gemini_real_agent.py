@@ -1,3 +1,16 @@
+"""
+Kivviq + Google Gemini example.
+
+Demonstrates a real Gemini API call with manually recorded
+execution events in Kivviq.
+
+Before running:
+    1. Install dependencies:
+       pip install "kivviq[gemini]" requests
+    2. Set KIVVIQ_API_KEY.
+    3. Set GEMINI_API_KEY.
+    4. Run: python gemini_real_agent.py
+"""
 
 import os
 import time
@@ -5,17 +18,10 @@ import requests
 
 from kivviq import Kivviq
 
-API_KEY = os.environ["KIVVIQ_API_KEY"]
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
-BACKEND_URL = os.environ.get(
-    "KIVVIQ_BACKEND_URL", "http://localhost:8000"
-)
-MODEL = "gemini-3.8-flash"
+MODEL = "gemini-2.5-flash"
 
-kivviq = Kivviq(
-    api_key=API_KEY,
-    backend_url=BACKEND_URL,
-)
+kivviq = Kivviq()
 
 question = (
     "Explain what an AI agent execution trace is "
@@ -32,17 +38,18 @@ run = kivviq.start_run(
 )
 
 try:
-    run._log_event(
-        event_type="USER_INPUT",
-        name="user_question",
-        payload={"question": question},
+    if run is None:
+        raise RuntimeError("Could not start a Kivviq run.")
+
+    run.log(
+        "User question received",
+        metadata={"question": question},
     )
 
     start = time.perf_counter()
 
     response = requests.post(
-        f"https://generativelanguage.googleapis.com/"
-        f"v1beta/models/{MODEL}:generateContent",
+        f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
         headers={"x-goog-api-key": GEMINI_API_KEY},
         json={
             "contents": [
@@ -53,7 +60,6 @@ try:
             ],
             "generationConfig": {
                 "maxOutputTokens": 200,
-                "thinkingConfig": {"thinkingBudget": 0},
             },
         },
         timeout=60,
@@ -67,16 +73,13 @@ try:
     data = response.json()
 
     candidates = data.get("candidates", [])
+
     if not candidates:
-        raise RuntimeError(
-            "Gemini returned no response candidates."
-        )
+        raise RuntimeError("Gemini returned no response candidates.")
 
     answer = "".join(
         part.get("text", "")
-        for part in candidates[0].get("content", {}).get(
-            "parts", []
-        )
+        for part in candidates[0].get("content", {}).get("parts", [])
     ).strip()
 
     if not answer:
@@ -84,28 +87,23 @@ try:
 
     usage = data.get("usageMetadata", {})
 
-    run._log_event(
-        event_type="LLM_CALL",
-        name="gemini_generate_content",
-        payload={
+    run.log(
+        "Gemini model call completed",
+        metadata={
             "provider": "google",
             "model": data.get("modelVersion", MODEL),
             "duration_ms": duration_ms,
             "tokens_in": usage.get("promptTokenCount"),
             "tokens_out": usage.get("candidatesTokenCount"),
             "total_tokens": usage.get("totalTokenCount"),
-            "messages": [
-                {"role": "user", "content": question}
-            ],
+            "question": question,
             "response": answer,
-            "finish_reason": candidates[0].get("finishReason"),
         },
     )
 
-    run._log_event(
-        event_type="OUTPUT",
-        name="agent_response",
-        payload={"response": answer},
+    run.log(
+        "Agent response generated",
+        metadata={"response": answer},
     )
 
     run.end(status="success")
@@ -119,5 +117,13 @@ try:
     print("\nAgent response:\n", answer)
 
 except Exception as exc:
-    run.end(status="error", error_message=str(exc))
+    if run is not None:
+        run.end(
+            status="error",
+            error_message=f"{type(exc).__name__}: {exc}",
+        )
     print("Agent test failed:", str(exc))
+    raise
+
+finally:
+    kivviq.close()

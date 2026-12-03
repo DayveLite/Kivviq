@@ -2,103 +2,108 @@
 
 **Execution observability for AI agents.**
 
-Kivviq answers one question:
+Kivviq helps developers understand what happens during AI agent execution through traces, model calls, tool calls, events, and errors.
 
-> What happened inside my AI agent?
+Kivviq provides SDKs for multiple programming languages, allowing developers to instrument their agents without building observability infrastructure themselves.
 
----
+## Supported SDKs
 
-## What is Kivviq?
+| Language | Installation |
+|---|---|
+| Python | `pip install kivviq` |
+| TypeScript | `npm install kivviq` |
+| Go | `go get github.com/DayveLite/Kivviq/sdk-go` |
+| C# | `dotnet add package Kivviq` |
+| Java | `io.github.dayvelite:kivviq` |
 
-Developers building AI agents have no visibility into what happens
-during execution. They debug manually, cannot trace failures, and
-cannot replay runs.
+## Python Quick Start
 
-Kivviq solves this with a lightweight SDK that automatically captures
-every step of your agent's execution and displays it in a clean
-timeline dashboard.
-
----
-
-## Quick Start
-
-### 1. Install the SDK
+### 1. Install
 
 ```bash
 pip install kivviq
 ```
 
-### 2. Instrument your agent
+For automatic OpenAI instrumentation:
+
+```bash
+pip install "kivviq[openai]"
+```
+
+### 2. Configure
+
+Set your Kivviq API key:
+
+```bash
+export KIVVIQ_API_KEY=your_api_key
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:KIVVIQ_API_KEY="your_api_key"
+```
+
+The SDK uses the hosted Kivviq backend by default:
+
+`https://kivviq.ethiodeploy.app`
+
+### 3. Trace an agent
 
 ```python
 from kivviq import Kivviq
 
-kivviq = Kivviq(api_key="your-api-key")
+kivviq = Kivviq()
 
 @kivviq.trace
 def my_agent():
-    response = openai_client.chat.completions.create(
-        model="gpt-4",
-        messages=[{"role": "user", "content": "Hello"}]
-    )
-    return response
+    return "Hello from my AI agent!"
 
-my_agent()
+result = my_agent()
+print(result)
+
+kivviq.close()
 ```
 
-### 3. Open the dashboard
-http://localhost:3000
+## Integrations
 
----
+The Python SDK supports automatic instrumentation for:
 
-## Architecture
-Python Agent
-↓
-Kivviq SDK  (pip install kivviq)
-↓
-Backend API  (FastAPI + PostgreSQL)
-↓
-Dashboard  (Next.js)
+- OpenAI
+- Anthropic
+- Google Gemini
+- Mistral
+- Ollama
+- Amazon Bedrock
 
----
+Optional provider dependencies can be installed using SDK extras.
 
 ## Documentation
 
-| Document | Description |
-|----------|-------------|
-| [Quick Start](docs/QUICKSTART.md) | Get running in 5 minutes |
-| [SDK Reference](docs/SDK.md) | Full SDK documentation |
-| [API Reference](docs/API.md) | REST API endpoints |
-| [Architecture](docs/ARCHITECTURE.md) | System design |
-| [Setup Guide](docs/SETUP.md) | Development setup |
-| [Database](docs/DATABASE.md) | Schema reference |
+- [Quick Start](docs/QUICKSTART.md)
+- [Python SDK Reference](docs/SDK.md)
+- [SDK Release Guide](docs/RELEASING.md)
 
----
+## Repository Structure
 
-## Tech Stack
+```text
+Kivviq/
+├── .github/
+│   └── workflows/
+├── docs/
+├── sdk/
+├── sdk-dotnet/
+├── sdk-go/
+├── sdk-java/
+└── sdk-typescript/
+```
 
-| Layer | Technology |
-|-------|-----------|
-| SDK | Python 3.9+ |
-| Backend | FastAPI + PostgreSQL |
-| Dashboard | Next.js 14 + Tailwind CSS |
-| Infrastructure | Docker Compose |
+## Contributing
 
----
+Contributions, bug reports, and SDK improvements are welcome.
 
-## Project Structure
-kivviq/
-
-├── sdk/          Python SDK (pip install kivviq)
-
-├── backend/      FastAPI REST API
-
-├── frontend/     Next.js dashboard
-
-└── docs/         Documentation
-
----
+Please open an issue or submit a pull request.
 
 ## License
 
-MIT
+Kivviq is released under the MIT License. See [LICENSE](LICENSE).

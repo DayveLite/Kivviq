@@ -19,7 +19,7 @@ public sealed class KivviqOptions
     /// <summary>Falls back to the KIVVIQ_API_KEY environment variable.</summary>
     public string? ApiKey { get; set; }
 
-    /// <summary>Falls back to KIVVIQ_BACKEND_URL, then http://localhost:8000.</summary>
+    /// <summary>Falls back to KIVVIQ_BACKEND_URL, then the hosted Kivviq backend.</summary>
     public string? BackendUrl { get; set; }
 
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(5);
@@ -55,7 +55,7 @@ public sealed class KivviqClient
         }
 
         var url = options.BackendUrl ?? Environment.GetEnvironmentVariable("KIVVIQ_BACKEND_URL");
-        if (string.IsNullOrWhiteSpace(url)) url = "http://localhost:8000";
+        if (string.IsNullOrWhiteSpace(url)) url = "https://kivviq.ethiodeploy.app";
 
         _apiKey = key;
         _baseUrl = url.TrimEnd('/');

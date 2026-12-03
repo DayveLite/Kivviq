@@ -66,7 +66,7 @@ public final class Kivviq {
             if (apiKey == null || apiKey.isBlank()) {
                 throw new IllegalArgumentException("Kivviq: apiKey is required (or set KIVVIQ_API_KEY)");
             }
-            String url = (backendUrl == null || backendUrl.isBlank()) ? "http://localhost:8000" : backendUrl;
+            String url = (backendUrl == null || backendUrl.isBlank()) ? "https://kivviq.ethiodeploy.app" : backendUrl;
             return new Kivviq(apiKey, url, timeout, onError);
         }
     }
