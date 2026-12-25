@@ -3,13 +3,14 @@ Amazon Bedrock hook — records the Converse API (boto3 "bedrock-runtime").
 
 Wraps botocore's BaseClient._make_api_call while a run is active and records
 only operation "Converse"; every other AWS call passes straight through.
+Records the model id, token counts, stop reason and tool counts only.
 Not covered yet: ConverseStream and InvokeModel.
 """
 
 from typing import Any, Dict, Optional, Tuple
 
 from kivviq.integrations.base import ProviderHook
-from kivviq.integrations.normalize import get_field
+from kivviq.integrations.normalize import count_items, get_field
 
 _OPERATION = "Converse"
 
@@ -37,35 +38,20 @@ class BedrockHook(ProviderHook):
 
     def extract_request(self, args: tuple, kwargs: dict) -> Dict[str, Any]:
         params = _params(args, kwargs)
-        system = params.get("system") or []
-        tools = []
-        for t in (get_field(params.get("toolConfig"), "tools") or []):
-            spec = get_field(t, "toolSpec") or {}
-            tools.append({"name": spec.get("name"), "description": spec.get("description")})
         return {
             "model": params.get("modelId"),
-            "messages": params.get("messages"),
-            "system_prompt": "\n".join(str(get_field(s, "text", "")) for s in system) or None,
-            "tools": tools,
+            "tools_available_count": count_items(get_field(params.get("toolConfig"), "tools")),
         }
 
     def extract_response(self, response: Any) -> Dict[str, Any]:
         message = get_field(get_field(response, "output"), "message")
-        text, tool_calls = [], []
-        for block in get_field(message, "content") or []:
-            if get_field(block, "text") is not None:
-                text.append(get_field(block, "text"))
-            use = get_field(block, "toolUse")
-            if use:
-                tool_calls.append({
-                    "id": get_field(use, "toolUseId"),
-                    "name": get_field(use, "name"),
-                    "arguments": get_field(use, "input"),
-                })
+        requested = sum(
+            1 for block in (get_field(message, "content") or [])
+            if get_field(block, "toolUse")
+        )
         usage = get_field(response, "usage")
         return {
-            "response": "".join(text) or None,
-            "tool_calls": tool_calls,
+            "tool_calls_requested_count": requested,
             "tokens_in": get_field(usage, "inputTokens"),
             "tokens_out": get_field(usage, "outputTokens"),
             "stop_reason": get_field(response, "stopReason"),

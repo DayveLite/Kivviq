@@ -2,7 +2,32 @@
 
 All notable changes to the Kivviq SDKs are documented here.
 
-## [0.2.0] — 2026-11-30
+## [0.3.0] — Unreleased
+
+### Privacy: Kivviq is now metadata-only (breaking)
+Kivviq records operational metadata only. It never records prompts, user tasks, system prompts, model responses, tool arguments or tool results, and there is no setting that turns this on. The rules are enforced in the SDK, before anything leaves your application, and again by the backend. See [docs/TELEMETRY-CONTRACT.md](docs/TELEMETRY-CONTRACT.md).
+
+### Python SDK
+- **Removed** `run.log()`, the `metadata` argument of `start_run()`, and `error_message` on `run.end()`. Old code keeps running; these calls now do nothing and log one warning.
+- **Removed** the `LLM_CALL`, `TOOL_CALL`, `USER_INPUT` and `OUTPUT` events.
+- **New events:** `AGENT_START`, `AGENT_END`, `LLM_REQUEST`, `LLM_RESPONSE`, `TOOL_START`, `TOOL_END`, `ERROR`, `RETRY`, each with a fixed set of fields.
+- Errors are reduced to a category, the exception class name and a status code. The exception message is never read.
+- Agent, tool and model names must be plain labels. Names that are not, or that look like private data, are replaced with `unknown`.
+- All provider hooks (OpenAI and compatible services, Anthropic, Gemini, Mistral, Ollama, Bedrock) and the LangChain handler record model name, durations, token counts, stop reason and tool counts only.
+- New `@tool` decorator and `run.tool()` context manager record a tool call's name, duration and status.
+- New `run.retry()` records retries.
+- New `environment` option on `Kivviq()` (or `KIVVIQ_ENVIRONMENT`).
+- Events are buffered and sent in one batch when the run ends. `start_run()` no longer contacts the network.
+- Includes everything planned for 0.2.0 (more providers, async `@trace`, OpenAI-compatible service labels).
+
+### Upgrading
+Versions 0.2.0 and earlier send content, which the Kivviq backend no longer accepts. Please upgrade.
+
+## [0.2.0] — never released
+
+Prepared but not published. Its changes ship in 0.3.0.
+
+### Prepared changes
 
 ### Python SDK
 - Added automatic model-call capture for Anthropic, Google Gemini, Mistral, Ollama, and Amazon Bedrock.

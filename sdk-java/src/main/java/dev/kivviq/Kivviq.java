@@ -1,48 +1,30 @@
 package dev.kivviq;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.function.Consumer;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.concurrent.CancellationException;
 
 /**
- * Records what your AI agent does, step by step.
+ * Records what your AI agent did, step by step, as operational metadata only.
  *
- * Telemetry never breaks your program: if the backend is down, your code runs
- * normally and the failure is passed to the onError handler.
+ * Kivviq never records prompts, model responses, tool arguments or results,
+ * exception messages or any other content. Telemetry never breaks your program:
+ * if the backend is down your code runs normally.
  */
 public final class Kivviq {
-    public static final String LLM_CALL = "LLM_CALL";
-    public static final String TOOL_CALL = "TOOL_CALL";
-    public static final String USER_INPUT = "USER_INPUT";
-    public static final String OUTPUT = "OUTPUT";
-    public static final String ERROR = "ERROR";
+    static final String DEFAULT_BACKEND_URL = "https://kivviq.ethiodeploy.app";
 
-    private static final Pattern ID = Pattern.compile("\"id\"\\s*:\\s*\"([^\"]+)\"");
     private static final ThreadLocal<Run> CURRENT = new ThreadLocal<>();
 
-    private final String apiKey;
-    private final String base;
-    private final HttpClient http;
-    private final Duration timeout;
-    private final Consumer<Throwable> onError;
+    private final Transport transport;
+    private final String environment;
 
-    private Kivviq(String apiKey, String base, Duration timeout, Consumer<Throwable> onError) {
-        this.apiKey = apiKey;
-        this.base = base.replaceAll("/+$", "");
-        this.timeout = timeout;
-        this.onError = onError;
-        this.http = HttpClient.newBuilder().connectTimeout(timeout).build();
+    private Kivviq(Transport transport, String environment) {
+        this.transport = transport;
+        this.environment = environment;
     }
 
-    /** Reads KIVVIQ_API_KEY and KIVVIQ_BACKEND_URL from the environment. */
+    /** Reads KIVVIQ_API_KEY, KIVVIQ_BACKEND_URL and KIVVIQ_ENVIRONMENT from the environment. */
     public static Kivviq fromEnv() {
         return builder().build();
     }
@@ -54,55 +36,67 @@ public final class Kivviq {
     public static final class Builder {
         private String apiKey = System.getenv("KIVVIQ_API_KEY");
         private String backendUrl = System.getenv("KIVVIQ_BACKEND_URL");
+        private String environment = System.getenv("KIVVIQ_ENVIRONMENT");
         private Duration timeout = Duration.ofSeconds(5);
-        private Consumer<Throwable> onError = e -> { };
+        private Duration retryDelay = Duration.ofMillis(500);
 
         public Builder apiKey(String v) { this.apiKey = v; return this; }
         public Builder backendUrl(String v) { this.backendUrl = v; return this; }
+        /** A plain label such as "production". Anything else is ignored. */
+        public Builder environment(String v) { this.environment = v; return this; }
         public Builder timeout(Duration v) { this.timeout = v; return this; }
-        public Builder onError(Consumer<Throwable> v) { this.onError = v; return this; }
+
+        Builder retryDelay(Duration v) { this.retryDelay = v; return this; }
 
         public Kivviq build() {
             if (apiKey == null || apiKey.isBlank()) {
                 throw new IllegalArgumentException("Kivviq: apiKey is required (or set KIVVIQ_API_KEY)");
             }
-            String url = (backendUrl == null || backendUrl.isBlank()) ? "https://kivviq.ethiodeploy.app" : backendUrl;
-            return new Kivviq(apiKey, url, timeout, onError);
+            String key = apiKey.strip();
+            if (!key.chars().allMatch(c -> c >= 0x21 && c <= 0x7e)) {
+                throw new IllegalArgumentException("Kivviq: apiKey contains characters that cannot be sent in an HTTP header");
+            }
+            String url = (backendUrl == null || backendUrl.isBlank()) ? DEFAULT_BACKEND_URL : backendUrl;
+            String env = (environment == null || environment.isEmpty()) ? null : environment;
+            return new Kivviq(new Transport(key, url, timeout, retryDelay), env);
         }
     }
 
-    /** The run active on the current thread, or null. */
+    /** The run started by trace() on the current thread, or null. */
     public static Run currentRun() {
         return CURRENT.get();
     }
 
-    public Run startRun(String name) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("name", name);
-        String res = send("POST", "/api/v1/runs", body);
-        String id = null;
-        if (res != null) {
-            Matcher m = ID.matcher(res);
-            if (m.find()) id = m.group(1);
-        }
-        return new Run(this, id);
+    /**
+     * Starts a run. Nothing is sent until the run ends or fills its buffer, so this
+     * never waits on the network and never fails because Kivviq is unreachable.
+     *
+     * @param agentName a plain label such as "support-agent" (letters, digits, _ . : / -,
+     *                  up to 64 characters); anything else is recorded as "unknown"
+     */
+    public Run startRun(String agentName) {
+        return new Run(transport, agentName, environment);
     }
 
-    /** Runs the task as one traced run. Exceptions are recorded and re-thrown unchanged. */
-    public <T> T trace(String name, Callable<T> task) throws Exception {
-        Run run = startRun(name);
+    /**
+     * Runs the task as one traced run. Exceptions are rethrown unchanged; the run
+     * records only their category and class name. Interruption and cancellation end
+     * the run as CANCELLED.
+     */
+    public <T> T trace(String agentName, Callable<T> task) throws Exception {
+        Run run = startRun(agentName);
         Run previous = CURRENT.get();
         CURRENT.set(run);
         try {
             T out = task.call();
-            run.end("success", null);
+            run.end(Run.Status.SUCCESS, null);
             return out;
         } catch (Throwable t) {
-            Map<String, Object> p = new LinkedHashMap<>();
-            p.put("error_type", t.getClass().getSimpleName());
-            p.put("message", String.valueOf(t.getMessage()));
-            run.event(ERROR, "error", p);
-            run.end("error", String.valueOf(t.getMessage()));
+            if (t instanceof InterruptedException || t instanceof CancellationException) {
+                run.end(Run.Status.CANCELLED, null);
+            } else {
+                run.end(Run.Status.ERROR, t);
+            }
             throw t;
         } finally {
             if (previous == null) CURRENT.remove(); else CURRENT.set(previous);
@@ -110,34 +104,13 @@ public final class Kivviq {
     }
 
     /** Variant for tasks that return nothing. */
-    public void trace(String name, Runnable task) {
+    public void trace(String agentName, Runnable task) {
         try {
-            trace(name, () -> { task.run(); return null; });
+            trace(agentName, () -> { task.run(); return null; });
         } catch (RuntimeException | Error e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalStateException(e); // unreachable: Runnable cannot throw checked exceptions
-        }
-    }
-
-    String send(String method, String path, Map<String, Object> body) {
-        try {
-            HttpRequest req = HttpRequest.newBuilder(URI.create(base + path))
-                    .timeout(timeout)
-                    .header("Content-Type", "application/json")
-                    .header("Authorization", "Bearer " + apiKey)
-                    .method(method, HttpRequest.BodyPublishers.ofString(Json.write(body)))
-                    .build();
-            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
-            if (res.statusCode() >= 300) throw new RuntimeException("Kivviq backend returned " + res.statusCode());
-            return res.body();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            onError.accept(e);
-            return null;
-        } catch (Exception e) {
-            onError.accept(e);
-            return null;
+            throw new IllegalStateException("unreachable"); // Runnable cannot throw checked exceptions
         }
     }
 }

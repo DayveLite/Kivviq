@@ -20,18 +20,27 @@ Option 3 — No init, no env var:
     @trace
     def my_agent(): ...
     # Function runs normally, tracing silently disabled
+
+What is recorded: when the run started and ended, which model and tool names
+were involved, token counts, durations and error categories. What is never
+recorded: the function's arguments, its return value, prompts, responses, and
+the text of any exception.
 """
 
+import asyncio
 import inspect
 import os
 import logging
 from functools import wraps
+from typing import Any, Callable, Optional
 
 from kivviq._state import get_default_client
 from kivviq.integrations import install_hooks, uninstall_hooks
 from kivviq.config import DEFAULT_BACKEND_URL
 
 logger = logging.getLogger("kivviq")
+
+_CANCELLATIONS = (asyncio.CancelledError, KeyboardInterrupt, SystemExit, GeneratorExit)
 
 
 def _resolve_client():
@@ -43,12 +52,10 @@ def _resolve_client():
     2. Client created from KIVVIQ_API_KEY env var
     3. None (tracing disabled)
     """
-    # Use existing global client
     client = get_default_client()
     if client is not None:
         return client
 
-    # Try env var
     api_key = os.getenv("KIVVIQ_API_KEY")
     if api_key:
         from kivviq.client import Kivviq  # Lazy import: avoid circular
@@ -63,85 +70,70 @@ def _resolve_client():
     return None
 
 
+def _end_run(run, exc: Optional[BaseException]) -> None:
+    """End the run from the outcome of the traced function. Never raises."""
+    try:
+        if exc is None:
+            run.end(status="success")
+        elif isinstance(exc, _CANCELLATIONS):
+            run.end(status="cancelled")
+        else:
+            run.end(status="error", error=exc)
+    except Exception as err:
+        logger.debug("Kivviq: could not end run: %s", type(err).__name__)
+
+
+def traced(func: Callable, get_client: Callable[[], Any]) -> Callable:
+    """Wrap func so each call is one run. Shared by trace() and Kivviq.trace()."""
+
+    if inspect.iscoroutinefunction(func):
+        @wraps(func)
+        async def async_wrapper(*args, **kwargs):
+            client = get_client()
+            if client is None:
+                return await func(*args, **kwargs)
+
+            run = client.start_run(name=func.__name__)
+            hooks = install_hooks(run)
+            exc: Optional[BaseException] = None
+            try:
+                return await func(*args, **kwargs)
+            except BaseException as e:
+                exc = e
+                raise  # Always re-raise
+            finally:
+                uninstall_hooks(hooks)
+                _end_run(run, exc)
+
+        return async_wrapper
+
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        client = get_client()
+        if client is None:
+            return func(*args, **kwargs)
+
+        run = client.start_run(name=func.__name__)
+        hooks = install_hooks(run)
+        exc: Optional[BaseException] = None
+        try:
+            return func(*args, **kwargs)
+        except BaseException as e:
+            exc = e
+            raise  # Always re-raise
+        finally:
+            # Always remove hooks, even if the function failed.
+            uninstall_hooks(hooks)
+            _end_run(run, exc)
+
+    return wrapper
+
+
 def trace(func):
     """
     Standalone trace decorator.
 
     Automatically traces the decorated function as an agent run.
     Uses the global Kivviq client or falls back to env vars.
-
-    Usage:
-        from kivviq import trace
-
-        @trace
-        def my_agent():
-            response = openai_client.chat.completions.create(...)
-            return response
     """
-    if inspect.iscoroutinefunction(func):
-        @wraps(func)
-        async def async_wrapper(*args, **kwargs):
-            client = _resolve_client()
-
-            if client is None:
-                return await func(*args, **kwargs)
-
-            run = client.start_run(name=func.__name__)
-
-            if run is None:
-                return await func(*args, **kwargs)
-
-            hooks = install_hooks(run)
-
-            try:
-                result = await func(*args, **kwargs)
-                run.end(status="success")
-                return result
-
-            except Exception as e:
-                run.end(
-                    status="error",
-                    error_message=f"{type(e).__name__}: {str(e)}"
-                )
-                raise
-
-            finally:
-                uninstall_hooks(hooks)
-
-        return async_wrapper
-
-    @wraps(func)
-    def wrapper(*args, **kwargs):
-        client = _resolve_client()
-
-        # No client — run function without tracing
-        if client is None:
-            return func(*args, **kwargs)
-
-        # Start run
-        run = client.start_run(name=func.__name__)
-
-        # Backend unreachable — run without tracing
-        if run is None:
-            return func(*args, **kwargs)
-
-        # Install integration hooks (OpenAI, etc.)
-        hooks = install_hooks(run)
-
-        try:
-            result = func(*args, **kwargs)
-            run.end(status="success")
-            return result
-
-        except Exception as e:
-            run.end(
-                status="error",
-                error_message=f"{type(e).__name__}: {str(e)}"
-            )
-            raise  # Always re-raise
-
-        finally:
-            # Always remove hooks — even if function failed
-            uninstall_hooks(hooks)
-
-    return wrapper
+    return traced(func, _resolve_client)

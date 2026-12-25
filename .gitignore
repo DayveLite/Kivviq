@@ -1,86 +1,78 @@
-﻿# Environment and secrets
-.env
-.env.*
+
 !.env.example
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-build/
-dist/
-develop-eggs/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-pip-wheel-metadata/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-venv/
-ENV/
-env/
-.venv/
-
-# Node.js / TypeScript
-node_modules/
-.next/
-out/
-.turbo/
-*.tsbuildinfo
-.npm/
-
-# Go
-/vendor/
-
-# Java
-target/
-*.class
-
 # .NET / C#
-bin/
-obj/
-*.user
-*.suo
-
+# Go
 # IDEs and editors
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-*.sublime-project
-*.sublime-workspace/
-
-# Testing and coverage
-.pytest_cache/
-.coverage
-.coverage.*
-htmlcov/
-.nyc_output/
-coverage/
-*.test
-
+# Java
+# Local SDK test environments
 # Logs and temporary files
+# Node.js / TypeScript
+# Operating systems
+# Python
+# Testing and coverage
+*$py.class
+*.class
+*.egg
+*.egg-info/
 *.log
 *.pid
+*.py[cod]
 *.seed
-.tmp/
-
-# Operating systems
+*.so
+*.sublime-project
+*.sublime-workspace/
+*.suo
+*.swo
+*.swp
+*.test
+*.tsbuildinfo
+*.user
+*~
 .DS_Store
+.Python
+.coverage
+.coverage.*
+.eggs/
+.env
+.env.*
+.idea/
+.installed.cfg
+.next/
+.npm/
+.nyc_output/
+.pytest_cache/
+.tmp/
+.turbo/
+.venv*/
+.venv/
+.vscode/
+/vendor/
+ENV/
+MANIFEST
 Thumbs.db
-
-# Local SDK test environments
-sdk/.venv-test/
+__pycache__/
+bin/
+build/
+coverage/
+develop-eggs/
+dist/
+downloads/
+eggs/
+env/
+htmlcov/
+lib/
+lib64/
+node_modules/
+obj/
+out/
+parts/
+pip-wheel-metadata/
+sdist/
 sdk/.venv-release-test/
+sdk/.venv-test/
+share/python-wheels/
+target/
+var/
+venv/
+wheels/
+﻿# Environment and secrets

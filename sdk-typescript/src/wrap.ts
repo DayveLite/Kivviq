@@ -1,69 +1,106 @@
+/**
+ * Provider wrappers: record each model call's metadata and nothing else.
+ *
+ * What is read: the model name, token counts, the stop reason, how many tools
+ * were offered and how many tool calls the model asked for. What is never
+ * read: messages, system prompts, model text, tool arguments. A test scans
+ * this file for those property names.
+ *
+ * Rules every wrapper follows:
+ *  - never throw into the developer's code because of telemetry;
+ *  - always re-throw the provider's own error untouched;
+ *  - record a call once, even if a client is wrapped twice.
+ *
+ * Not covered yet: streaming responses (nothing is read from a stream).
+ */
+
 import { Kivviq } from "./client";
-import { buildLlmPayload, clipMessages, describeTools } from "./normalize";
+import { asNumber, countItems, getField, type LlmMetadata } from "./normalize";
+import { debug, describeError } from "./logger";
 
 type Extract = {
   provider: string;
   /** Optional: decide the provider label from the client (OpenAI-compatible services). */
-  providerFor?: (client: any) => string;
-  request: (args: any[]) => Record<string, unknown>;
-  response: (res: any) => Record<string, unknown>;
+  providerFor?: (client: unknown) => string;
+  fromRequest: (args: unknown[]) => LlmMetadata;
+  fromResponse: (res: unknown) => LlmMetadata;
 };
 
-/** Replace `target[method]` on a client instance with a recording version. */
-function instrument(target: any, path: string[], ex: Extract) {
-  const parent = path.slice(0, -1).reduce((o, k) => o?.[k], target);
+const WRAPPED = Symbol.for("kivviq.wrapped");
+
+/** Replace `target[...path]` on a client instance with a recording version. */
+function instrument<T>(target: T, path: string[], ex: Extract): T {
+  const parent = path.slice(0, -1).reduce<any>((o, k) => o?.[k], target);
   const key = path[path.length - 1];
   const original = parent?.[key];
-  if (typeof original !== "function") return target;
+  if (typeof original !== "function" || original[WRAPPED]) return target;
 
-  parent[key] = async function (this: any, ...args: any[]) {
+  const wrapper = async function (this: unknown, ...args: unknown[]) {
     const run = Kivviq.currentRun();
+    if (!run) return original.apply(this, args);
+
     let provider = ex.provider;
-    try { if (ex.providerFor) provider = ex.providerFor(target); } catch { /* keep default */ }
-    const t0 = Date.now();
-    let result: any, error: unknown;
+    try {
+      if (ex.providerFor) provider = ex.providerFor(target);
+    } catch {
+      /* keep the default */
+    }
+    const startedAt = Date.now();
+    const startedPerf = performance.now();
+    let result: unknown;
+    let error: unknown;
+    let failed = false;
     try {
       result = await original.apply(this, args);
       return result;
     } catch (e) {
+      failed = true;
       error = e;
       throw e; // the provider's own error always reaches the developer
     } finally {
-      if (run) {
+      try {
+        let meta: LlmMetadata = {};
         try {
-          const req = ex.request(args);
-          const res = error ? {} : ex.response(result);
-          const payload = buildLlmPayload({
-            provider, ...req, ...res,
-            duration_ms: Date.now() - t0, error,
-          } as any);
-          await run.event("LLM_CALL", `${provider}/${payload.model ?? "unknown"}`, payload as any);
-        } catch { /* telemetry must never break the call */ }
+          meta = { ...ex.fromRequest(args) };
+          if (!failed) {
+            for (const [k, v] of Object.entries(ex.fromResponse(result))) {
+              if (v !== undefined && v !== null) (meta as Record<string, unknown>)[k] = v;
+            }
+          }
+        } catch (e) {
+          debug(`could not read call metadata: ${describeError(e)}`);
+        }
+        run.recordLlmCall({ model: undefined, ...meta, provider, startedAt, startedPerf, error, failed });
+      } catch {
+        /* telemetry must never break the call */
       }
     }
   };
+  (wrapper as unknown as Record<symbol, unknown>)[WRAPPED] = true;
+  parent[key] = wrapper;
   return target;
 }
 
 export function wrapAnthropic<T>(client: T): T {
   return instrument(client, ["messages", "create"], {
     provider: "anthropic",
-    request: ([a = {}]) => ({
-      model: a.model,
-      system_prompt: typeof a.system === "string" ? a.system
-        : Array.isArray(a.system) ? a.system.map((b: any) => b?.text ?? "").join("\n") : null,
-      messages: clipMessages(a.messages),
-      tools_available: describeTools(a.tools),
+    fromRequest: (args) => ({
+      model: getField(args[0], "model"),
+      toolsAvailableCount: countItems(getField(args[0], "tools")),
     }),
-    response: (r) => ({
-      response: (r?.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join(""),
-      tool_calls_requested: (r?.content ?? []).filter((b: any) => b.type === "tool_use")
-        .map((b: any) => ({ id: b.id, name: b.name, arguments: b.input })),
-      tokens_in: r?.usage?.input_tokens ?? null,
-      tokens_out: r?.usage?.output_tokens ?? null,
-      stop_reason: r?.stop_reason ?? null,
-    }),
-  }) as T;
+    fromResponse: (r) => {
+      const blocks = getField(r, "content"); // READS ONLY block types, to count tool requests
+      const requested = Array.isArray(blocks) ? blocks.filter((b) => getField(b, "type") === "tool_use").length : undefined;
+      const usage = getField(r, "usage");
+      return {
+        model: getField(r, "model"),
+        toolCallsRequestedCount: requested,
+        tokensIn: getField(usage, "input_tokens"),
+        tokensOut: getField(usage, "output_tokens"),
+        stopReason: getField(r, "stop_reason"),
+      };
+    },
+  });
 }
 
 const COMPATIBLE_HOSTS: Record<string, string> = {
@@ -81,71 +118,58 @@ const COMPATIBLE_HOSTS: Record<string, string> = {
 export function providerFromBaseUrl(baseUrl: unknown): string {
   try {
     const u = new URL(String(baseUrl));
-    if (COMPATIBLE_HOSTS[u.hostname]) return COMPATIBLE_HOSTS[u.hostname];
+    if (Object.prototype.hasOwnProperty.call(COMPATIBLE_HOSTS, u.hostname)) return COMPATIBLE_HOSTS[u.hostname];
     if (u.port === "11434") return "ollama";
-    if (u.hostname.endsWith(".openai.azure.com")) return "azure-openai";
-  } catch { /* not a URL */ }
+    if (u.hostname.endsWith(".openai.azure.com")) return "azure_openai";
+  } catch {
+    /* not a URL */
+  }
   return "openai";
 }
 
 export function wrapOpenAI<T>(client: T): T {
   return instrument(client, ["chat", "completions", "create"], {
     provider: "openai",
-    providerFor: (c) => providerFromBaseUrl(c?.baseURL),
-    request: ([a = {}]) => {
-      const msgs: any[] = a.messages ?? [];
-      const sys = msgs.find((m) => m.role === "system" || m.role === "developer");
+    providerFor: (c) => providerFromBaseUrl(getField(c, "baseURL")),
+    fromRequest: (args) => ({
+      model: getField(args[0], "model"),
+      toolsAvailableCount: countItems(getField(args[0], "tools")),
+    }),
+    fromResponse: (r) => {
+      const choices = getField(r, "choices");
+      const first = Array.isArray(choices) ? choices[0] : undefined;
+      const usage = getField(r, "usage");
       return {
-        model: a.model,
-        system_prompt: sys && typeof sys.content === "string" ? sys.content : null,
-        messages: clipMessages(msgs.filter((m) => m !== sys)),
-        tools_available: describeTools(a.tools),
+        model: getField(r, "model"),
+        // READS ONLY the length of the tool-call list
+        toolCallsRequestedCount: countItems(getField(getField(first, "message"), "tool_calls")),
+        tokensIn: getField(usage, "prompt_tokens"),
+        tokensOut: getField(usage, "completion_tokens"),
+        stopReason: getField(first, "finish_reason"),
       };
     },
-    response: (r) => {
-      const choice = r?.choices?.[0];
-      return {
-        model: r?.model,
-        response: choice?.message?.content ?? null,
-        tool_calls_requested: (choice?.message?.tool_calls ?? []).map((t: any) => {
-          let args: unknown = t.function?.arguments;
-          try { args = JSON.parse(args as string); } catch { /* keep raw string */ }
-          return { id: t.id, name: t.function?.name, arguments: args };
-        }),
-        tokens_in: r?.usage?.prompt_tokens ?? null,
-        tokens_out: r?.usage?.completion_tokens ?? null,
-        stop_reason: choice?.finish_reason ?? null,
-      };
-    },
-  }) as T;
+  });
 }
 
 /** For the `@google/genai` client (`ai.models.generateContent`). */
 export function wrapGemini<T>(client: T): T {
   return instrument(client, ["models", "generateContent"], {
     provider: "gemini",
-    request: ([a = {}]) => {
-      const c = a.contents;
-      const messages = typeof c === "string" ? [{ role: "user", content: c }]
-        : Array.isArray(c) ? c.map((m: any) => ({
-            role: m?.role ?? "user",
-            content: (m?.parts ?? []).map((p: any) => p?.text ?? "").join(""),
-          })) : [];
-      const si = a.config?.systemInstruction;
+    fromRequest: (args) => ({
+      model: getField(args[0], "model"),
+      toolsAvailableCount: countItems(getField(getField(args[0], "config"), "tools")),
+    }),
+    fromResponse: (r) => {
+      const usage = getField(r, "usageMetadata");
+      const candidates = getField(r, "candidates");
+      const first = Array.isArray(candidates) ? candidates[0] : undefined;
       return {
-        model: a.model,
-        system_prompt: typeof si === "string" ? si : null,
-        messages: clipMessages(messages),
-        tools_available: describeTools(a.config?.tools),
+        model: getField(r, "modelVersion"),
+        toolCallsRequestedCount: countItems(getField(r, "functionCalls")),
+        tokensIn: asNumber(getField(usage, "promptTokenCount")),
+        tokensOut: asNumber(getField(usage, "candidatesTokenCount")),
+        stopReason: getField(first, "finishReason"),
       };
     },
-    response: (r) => ({
-      response: r?.text ?? null,
-      tool_calls_requested: (r?.functionCalls ?? []).map((f: any) => ({ id: f.id, name: f.name, arguments: f.args })),
-      tokens_in: r?.usageMetadata?.promptTokenCount ?? null,
-      tokens_out: r?.usageMetadata?.candidatesTokenCount ?? null,
-      stop_reason: r?.candidates?.[0]?.finishReason ?? null,
-      model: r?.modelVersion,
-    }),
-  }) as T;
+  });
 }

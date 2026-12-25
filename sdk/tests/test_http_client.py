@@ -188,3 +188,29 @@ class TestProductionSafeguards:
 
         assert "kvq_test_123" not in representation
         assert "[REDACTED]" in representation
+
+
+class TestIdempotentPost:
+
+    def test_idempotent_post_is_retried_on_transient_failure(self, client):
+        ok = MagicMock()
+        ok.json.return_value = {"accepted": 1}
+        ok.raise_for_status.return_value = None
+        with patch.object(client.session, "post",
+                          side_effect=[requests.exceptions.ConnectionError(), ok]) as post, \
+                patch("kivviq.http_client.time.sleep"):
+            assert client.post("/x", {}, idempotent=True) == {"accepted": 1}
+        assert post.call_count == 2
+
+    def test_idempotent_post_still_gives_up_and_returns_none(self, client):
+        with patch.object(client.session, "post",
+                          side_effect=requests.exceptions.ConnectionError()) as post, \
+                patch("kivviq.http_client.time.sleep"):
+            assert client.post("/x", {}, idempotent=True) is None
+        assert post.call_count == 2
+
+    def test_plain_post_is_still_one_attempt(self, client):
+        with patch.object(client.session, "post",
+                          side_effect=requests.exceptions.ConnectionError()) as post:
+            assert client.post("/x", {}) is None
+        assert post.call_count == 1

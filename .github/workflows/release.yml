@@ -1,6 +1,6 @@
 # Publishes an SDK when you push a tag. One tag prefix per registry:
 #
-#   py-v0.2.0       -> PyPI        (needs secret PYPI_API_TOKEN)
+#   py-v0.3.0       -> PyPI        (needs secret PYPI_API_TOKEN)
 #   npm-v0.1.0      -> npm         (needs secret NPM_TOKEN)
 #   nuget-v0.1.0    -> NuGet       (needs secret NUGET_USER)
 #   java-v0.1.0     -> Maven Central (needs MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD,

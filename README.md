@@ -1,20 +1,18 @@
 # Kivviq
 
-**Execution observability for AI agents.**
+**See what your AI agent did, without recording what was said.**
 
-Kivviq helps developers understand what happens during AI agent execution through traces, model calls, tool calls, events, and errors.
-
-Kivviq provides SDKs for multiple programming languages, allowing developers to instrument their agents without building observability infrastructure themselves.
+Kivviq records operational metadata only: runs, spans, model and tool names, durations, token counts, statuses and error categories. It never records prompts, user tasks, model responses, tool arguments or tool results, and no setting changes that.
 
 ## Supported SDKs
 
-| Language | Installation |
-|---|---|
-| Python | `pip install kivviq` |
-| TypeScript | `npm install kivviq` |
-| Go | `go get github.com/DayveLite/Kivviq/sdk-go` |
-| C# | `dotnet add package Kivviq` |
-| Java | `io.github.dayvelite:kivviq` |
+| Language | Status | Installation |
+|---|---|---|
+| Python | Available (0.3.0, once released) | `pip install kivviq` |
+| TypeScript | Coming soon | not yet published |
+| Go | Coming soon | not yet published |
+| C# | Coming soon | not yet published |
+| Java | Coming soon | not yet published |
 
 ## Python Quick Start
 
