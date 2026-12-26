@@ -1,258 +1,169 @@
-// Package kivviq records what your AI agent does, step by step.
+// Package kivviq records what your AI agent did, step by step, as metadata.
 //
-// Telemetry never breaks your program: if the Kivviq backend is down or
-// slow, calls return normally and the failure goes to Options.OnError.
+// Kivviq records when things happened, how long they took, which agent, model
+// and tool names were involved, token counts, stop reasons and error
+// categories. It never records prompts, system prompts, model responses, tool
+// arguments, tool results, error messages, retrieved documents or any other
+// payload. There is no function in this package that accepts such content, and
+// every value that is sent is checked against the same rules as the backend's
+// schema (see docs/TELEMETRY-CONTRACT.md) before it leaves your process.
+//
+// Telemetry never breaks your program: methods do not panic and do not return
+// telemetry errors. If the backend is down or slow, calls return normally and
+// the failure goes to Options.Debug, if you set one.
+//
+//	c, err := kivviq.New(kivviq.Options{}) // KIVVIQ_API_KEY, KIVVIQ_BACKEND_URL
+//	...
+//	err = c.Trace(ctx, "support-agent", func(ctx context.Context, run *kivviq.Run) error {
+//		return run.Tool(ctx, "search", func(ctx context.Context) error {
+//			// ...call your model, then record the call (counts only):
+//			run.LLMCall(ctx, kivviq.LLMCall{Provider: "anthropic", Model: "claude-sonnet-5-5",
+//				TokensIn: kivviq.Int(120), TokensOut: kivviq.Int(48), StopReason: "end_turn",
+//				Duration: time.Since(started)})
+//			return nil
+//		})
+//	})
 package kivviq
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
-// Event types accepted by the backend. Anything else is rejected with a 422.
 const (
-	EventLLMCall   = "LLM_CALL"
-	EventToolCall  = "TOOL_CALL"
-	EventUserInput = "USER_INPUT"
-	EventOutput    = "OUTPUT"
-	EventError     = "ERROR"
+	// SDKName is sent as sdk_name on every event.
+	SDKName = "go"
+	// SDKVersion is sent as sdk_version on every event.
+	SDKVersion = "0.3.0"
+
+	defaultBackend = "https://kivviq.ethiodeploy.app"
+	telemetryPath  = "/api/v1/telemetry/batch"
+
+	defaultTimeout = 5 * time.Second
+	retryDelay     = 500 * time.Millisecond
+
+	// flushAtEvents is how many buffered events trigger a send before the run ends.
+	flushAtEvents = 50
+	// maxBatchEvents and maxBodyBytes are the backend's limits for one batch.
+	maxBatchEvents = 100
+	maxBodyBytes   = 64 * 1024
 )
 
-// Options configures a Client. APIKey falls back to KIVVIQ_API_KEY and
-// BackendURL to KIVVIQ_BACKEND_URL, then the hosted Kivviq backend.
+// Options configures a Client. APIKey falls back to KIVVIQ_API_KEY, BackendURL
+// to KIVVIQ_BACKEND_URL (then the hosted backend) and Environment to
+// KIVVIQ_ENVIRONMENT.
 type Options struct {
 	APIKey     string
 	BackendURL string
-	Timeout    time.Duration
+	// Environment is an optional plain label such as "production". Anything
+	// that is not a plain label is ignored.
+	Environment string
+	// Timeout bounds one request to the backend. Default 5 seconds.
+	Timeout time.Duration
+	// HTTPClient is optional. Its Timeout is not used; Options.Timeout is.
 	HTTPClient *http.Client
-	// OnError receives telemetry failures. Default: ignore.
-	OnError func(error)
+	// Debug receives diagnostics, in the shape of log.Printf. It is never
+	// given prompts, responses, arguments, results, error messages or the
+	// value of a rejected label, only fixed text, event and type names and
+	// status codes. Default: no output.
+	Debug func(format string, args ...any)
 }
 
-// Client talks to the Kivviq backend.
+// Client sends telemetry to the Kivviq backend. It is safe for concurrent use.
 type Client struct {
-	apiKey  string
-	base    string
-	http    *http.Client
-	onError func(error)
+	apiKey      string
+	base        string
+	environment string
+	timeout     time.Duration
+	retryDelay  time.Duration
+	http        *http.Client
+	debug       func(format string, args ...any)
+
+	mu     sync.Mutex
+	warned map[string]bool
 }
 
-// New builds a Client. It only fails if no API key is available.
+// New builds a Client. It fails only if no API key is available. It does not
+// contact the backend.
 func New(opts Options) (*Client, error) {
-	key := opts.APIKey
+	key := strings.TrimSpace(opts.APIKey)
 	if key == "" {
-		key = os.Getenv("KIVVIQ_API_KEY")
+		key = strings.TrimSpace(os.Getenv("KIVVIQ_API_KEY"))
 	}
 	if key == "" {
-		return nil, errors.New("kivviq: APIKey is required (or set KIVVIQ_API_KEY)")
+		return nil, errors.New("kivviq: an API key is required (Options.APIKey or KIVVIQ_API_KEY)")
 	}
 	base := opts.BackendURL
 	if base == "" {
 		base = os.Getenv("KIVVIQ_BACKEND_URL")
 	}
 	if base == "" {
-		base = "https://kivviq.ethiodeploy.app"
+		base = defaultBackend
+	}
+	timeout := opts.Timeout
+	if timeout <= 0 {
+		timeout = defaultTimeout
 	}
 	hc := opts.HTTPClient
 	if hc == nil {
-		timeout := opts.Timeout
-		if timeout == 0 {
-			timeout = 5 * time.Second
-		}
-		hc = &http.Client{Timeout: timeout}
+		hc = &http.Client{}
 	}
-	onErr := opts.OnError
-	if onErr == nil {
-		onErr = func(error) {}
+	env := opts.Environment
+	if env == "" {
+		env = os.Getenv("KIVVIQ_ENVIRONMENT")
 	}
-	return &Client{apiKey: key, base: strings.TrimRight(base, "/"), http: hc, onError: onErr}, nil
+
+	c := &Client{
+		apiKey:     key,
+		base:       strings.TrimRight(base, "/"),
+		timeout:    timeout,
+		retryDelay: retryDelay,
+		http:       hc,
+		debug:      opts.Debug,
+		warned:     map[string]bool{},
+	}
+	clean, rejected := cleanEnvironment(env)
+	if rejected {
+		c.warnOnce("environment", "the environment name was ignored because it is not a plain label")
+	}
+	c.environment = clean
+	return c, nil
 }
 
-// Run is one traced execution of an agent.
-type Run struct {
-	client *Client
-	// ID is empty when the backend could not be reached; all methods then do nothing.
-	ID string
-}
-
-type ctxKey struct{}
-
-// RunFrom returns the run active in ctx, or nil.
-func RunFrom(ctx context.Context) *Run {
-	r, _ := ctx.Value(ctxKey{}).(*Run)
-	return r
-}
-
-// StartRun creates a run. It never returns nil.
-func (c *Client) StartRun(ctx context.Context, name string, metadata map[string]any) *Run {
-	var out struct {
-		ID string `json:"id"`
-	}
-	body := map[string]any{"name": name}
-	if metadata != nil {
-		body["metadata"] = metadata
-	}
-	if err := c.do(ctx, http.MethodPost, "/api/v1/runs", body, &out); err != nil {
-		c.onError(err)
-	}
-	return &Run{client: c, ID: out.ID}
-}
-
-// Trace runs fn as one traced run. fn's error is recorded and returned
-// unchanged; a panic is recorded and re-raised.
-func (c *Client) Trace(ctx context.Context, name string, fn func(ctx context.Context, run *Run) error) (err error) {
-	run := c.StartRun(ctx, name, nil)
-	ctx = context.WithValue(ctx, ctxKey{}, run)
-	defer func() {
-		if p := recover(); p != nil {
-			msg := fmt.Sprint(p)
-			run.Event(ctx, EventError, "panic", map[string]any{"error_type": "panic", "message": msg})
-			run.End(ctx, "error", msg)
-			panic(p)
-		}
-	}()
-	err = fn(ctx, run)
-	if err != nil {
-		run.Event(ctx, EventError, "error", map[string]any{"error_type": fmt.Sprintf("%T", err), "message": err.Error()})
-		run.End(ctx, "error", err.Error())
-		return err
-	}
-	run.End(ctx, "success", "")
-	return nil
-}
-
-// Event records one event on the run.
-func (r *Run) Event(ctx context.Context, eventType, name string, payload map[string]any) {
-	if r == nil || r.ID == "" {
+// Close releases idle connections. The client may still be used afterwards.
+func (c *Client) Close() {
+	if c == nil {
 		return
 	}
-	if payload == nil {
-		payload = map[string]any{}
-	}
-	body := map[string]any{"type": eventType, "name": name, "payload": payload}
-	if err := r.client.do(ctx, http.MethodPost, "/api/v1/runs/"+r.ID+"/events", body, nil); err != nil {
-		r.client.onError(err)
-	}
+	defer func() { _ = recover() }()
+	c.http.CloseIdleConnections()
 }
 
-// Log records a free-form message.
-func (r *Run) Log(ctx context.Context, message string) {
-	r.Event(ctx, EventUserInput, "log", map[string]any{"message": message})
-}
-
-// ToolCall describes one tool invocation.
-type ToolCall struct {
-	Name       string
-	Input      any
-	Output     any
-	Err        error
-	DurationMs int64
-}
-
-// ToolCall records a tool invocation.
-func (r *Run) ToolCall(ctx context.Context, t ToolCall) {
-	p := map[string]any{"tool": t.Name, "input": t.Input, "output": t.Output, "duration_ms": t.DurationMs}
-	if t.Err != nil {
-		p["error"] = t.Err.Error()
-	}
-	r.Event(ctx, EventToolCall, t.Name, p)
-}
-
-// LLMCall describes one model call, in the same shape the SDKs for other
-// languages produce, so every provider looks the same in the dashboard.
-type LLMCall struct {
-	Provider     string
-	Model        string
-	SystemPrompt string
-	Messages     []map[string]any
-	Response     string
-	TokensIn     *int
-	TokensOut    *int
-	StopReason   string
-	DurationMs   int64
-	Err          error
-}
-
-// LLMCall records a model call. Use it around any provider's client.
-func (r *Run) LLMCall(ctx context.Context, c LLMCall) {
-	p := map[string]any{
-		"provider":    c.Provider,
-		"model":       c.Model,
-		"messages":    c.Messages,
-		"response":    c.Response,
-		"stop_reason": c.StopReason,
-		"duration_ms": c.DurationMs,
-	}
-	if c.SystemPrompt != "" {
-		p["system_prompt"] = c.SystemPrompt
-	}
-	if c.TokensIn != nil {
-		p["tokens_in"] = *c.TokensIn
-	}
-	if c.TokensOut != nil {
-		p["tokens_out"] = *c.TokensOut
-	}
-	if c.TokensIn != nil || c.TokensOut != nil {
-		total := 0
-		if c.TokensIn != nil {
-			total += *c.TokensIn
-		}
-		if c.TokensOut != nil {
-			total += *c.TokensOut
-		}
-		p["tokens_total"] = total
-	}
-	if c.Err != nil {
-		p["error"] = map[string]any{"type": fmt.Sprintf("%T", c.Err), "message": c.Err.Error()}
-	}
-	name := c.Provider + "/" + c.Model
-	r.Event(ctx, EventLLMCall, name, p)
-}
-
-// End finishes the run. status is "success" or "error".
-func (r *Run) End(ctx context.Context, status, errorMessage string) {
-	if r == nil || r.ID == "" {
+// debugf sends a diagnostic to Options.Debug. Callers pass only fixed text,
+// type names and status codes. A panicking logger is contained.
+func (c *Client) debugf(format string, args ...any) {
+	if c == nil || c.debug == nil {
 		return
 	}
-	body := map[string]any{"status": status}
-	if errorMessage != "" {
-		body["error_message"] = errorMessage
-	}
-	if err := r.client.do(ctx, http.MethodPatch, "/api/v1/runs/"+r.ID, body, nil); err != nil {
-		r.client.onError(err)
+	defer func() { _ = recover() }()
+	c.debug(format, args...)
+}
+
+// warnOnce reports a problem the first time it happens. The message names what
+// was replaced ("a tool name"), never its value.
+func (c *Client) warnOnce(kind, message string) {
+	c.mu.Lock()
+	seen := c.warned[kind]
+	c.warned[kind] = true
+	c.mu.Unlock()
+	if !seen {
+		c.debugf("kivviq: %s", message)
 	}
 }
 
-func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
-	raw, err := json.Marshal(body)
-	if err != nil {
-		return err
-	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(raw))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
-	res, err := c.http.Do(req)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	data, _ := io.ReadAll(res.Body)
-	if res.StatusCode >= 300 {
-		return fmt.Errorf("kivviq: backend returned %d", res.StatusCode)
-	}
-	if out != nil {
-		return json.Unmarshal(data, out)
-	}
-	return nil
-}
+// Int returns a pointer to n, for the optional counts in LLMCall.
+func Int(n int) *int { return &n }

@@ -68,10 +68,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - run: |
-          mkdir -p out
-          javac -d out $(find src -name "*.java")
-          java -cp out dev.kivviq.KivviqTest
+      - run: mvn -B test
       - name: Check the Maven package builds (sources and javadoc jars)
         run: mvn -B -q -DskipTests verify
 

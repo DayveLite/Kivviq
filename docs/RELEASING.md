@@ -16,7 +16,7 @@ Never paste a token or password into chat, code or a file. They only go in the G
 ## How every release works (the same trick each time)
 
 1. You make a **secret** on GitHub (a password only the robot can read).
-2. You push a **tag** (a label like `py-v0.2.0`).
+2. You push a **tag** (a label like `py-v0.3.0`).
 3. The robot in the **Actions** tab builds the package and uploads it.
 
 To add a secret: github.com/DayveLite/Kivviq -> **Settings** -> **Secrets and variables** -> **Actions** -> **New repository secret**.
@@ -30,20 +30,22 @@ To push a tag, in the terminal (inside your Kivviq folder):
 
 Then open the **Actions** tab and watch the "Release" run. Green tick = published.
 
-## 1. Python (new version 0.2.0)
+## 1. Python (new version 0.3.0)
+
+> **Stop. Do not push this tag yet.** Version 0.3.0 sends its events to a new address on the Kivviq backend (`/api/v1/telemetry/batch`). Until the backend has that address, every event from 0.3.0 would be refused. Release 0.3.0 only after the backend update is live and you have tested it. Do **not** release 0.2.0: it was never published, and its changes are inside 0.3.0.
 
 You already have a PyPI account and published 0.1.0.
 
 1. pypi.org -> Account settings -> **API tokens** -> **Add API token**. Scope: only the project `kivviq`. Copy it.
 2. GitHub secret name: `PYPI_API_TOKEN`. Value: the token.
-3. Tag: `py-v0.2.0`
+3. Tag: `py-v0.3.0`
 4. Check it worked (in a new empty folder):
 
        python -m venv t && t\Scripts\activate
        pip install "kivviq[anthropic]"
        python -c "import kivviq; print(kivviq.__version__)"
 
-   It must print `0.2.0`.
+   It must print `0.3.0`.
 
 (Or, the way you did it before: `cd sdk`, `python -m build`, `twine upload dist/*`.)
 

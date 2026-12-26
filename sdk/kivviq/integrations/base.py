@@ -2,12 +2,17 @@
 Shared machinery for LLM provider hooks.
 
 A provider hook patches one SDK method (for example Anthropic's
-Messages.create), times each call, and records a normalized LLM_CALL event.
-Adding a provider means implementing three small methods:
+Messages.create), times each call, and records an LLM_REQUEST and an
+LLM_RESPONSE event. Adding a provider means implementing three small methods:
 
     resolve()           -> (class, "method_name") to wrap
-    extract_request()   -> fields read from the call arguments
-    extract_response()  -> fields read from the returned object
+    extract_request()   -> model name and how many tools were offered
+    extract_response()  -> model name, token counts, stop reason and how many
+                           tool calls were requested
+
+These methods read operational numbers and names only. They never read
+messages, prompts, completions or tool arguments, and the event builder has
+no field that could carry them.
 
 Rules every hook follows:
   * never raise into the developer's code because of telemetry
@@ -21,8 +26,6 @@ import logging
 import time
 from typing import Any, Dict, Optional, Tuple
 
-from kivviq.event import EventType
-from kivviq.integrations.normalize import build_llm_payload
 
 logger = logging.getLogger("kivviq")
 
@@ -80,7 +83,7 @@ class ProviderHook:
             if state["disabled"] or _recording.get():
                 return original(*args, **kwargs)
             token = _recording.set(True)
-            started = time.perf_counter()
+            started = (time.time(), time.perf_counter())
             try:
                 response = original(*args, **kwargs)
             except Exception as exc:
@@ -117,7 +120,7 @@ class ProviderHook:
         args: tuple,
         kwargs: dict,
         response: Any,
-        started: float,
+        started: Tuple[float, float],
         error: Optional[BaseException],
     ) -> None:
         """Never raises."""
@@ -125,19 +128,16 @@ class ProviderHook:
             fields = dict(self.extract_request(args, kwargs))
             if response is not None:
                 for key, value in self.extract_response(response).items():
-                    if value is not None and value != []:
+                    if value is not None:
                         fields[key] = value
 
-            payload = build_llm_payload(
-                provider=self.provider,
-                duration_ms=int((time.perf_counter() - started) * 1000),
+            self.run.record_llm_call(
+                provider=fields.pop("provider", self.provider),
+                model=fields.pop("model", None),
+                started_epoch=started[0],
+                started_perf=started[1],
                 error=error,
                 **fields,
             )
-            self.run._log_event(
-                event_type=EventType.LLM_CALL,
-                name=f"{self.provider}/{payload.get('model') or 'unknown'}",
-                payload=payload,
-            )
         except Exception as exc:
-            logger.debug("Kivviq: could not record %s call: %s", self.provider, exc)
+            logger.debug("Kivviq: could not record %s call: %s", self.provider, type(exc).__name__)

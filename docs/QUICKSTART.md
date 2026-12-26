@@ -104,7 +104,7 @@ print(my_agent())
 kivviq.close()
 ```
 
-OpenAI calls made inside the traced function are automatically captured.
+OpenAI calls made inside the traced function are recorded automatically: the model name, how long the call took, token counts and any error. Your messages and the model's reply are never recorded.
 
 ## 5. Explore the SDK
 

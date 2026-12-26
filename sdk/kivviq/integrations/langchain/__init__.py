@@ -9,18 +9,18 @@ those cannot see: tool calls. Pass it in your chain or agent config:
 
     @kivviq.trace
     def run_agent(q):
-        return agent.invoke({"input": q}, config={"callbacks": [KivviqCallbackHandler()]})
+        return agent.invoke(q, config={"callbacks": [KivviqCallbackHandler()]})
 
-It records nothing outside a traced function.
+Only the tool's name, how long it took and whether it failed are recorded. The
+tool's input and output are not read. It records nothing outside a traced
+function.
 """
 
 import logging
 import time
 from typing import Any, Dict, Optional
 
-from kivviq.event import EventType
 from kivviq.integrations.context import get_current_run
-from kivviq.integrations.normalize import clip
 
 logger = logging.getLogger("kivviq")
 
@@ -28,12 +28,6 @@ try:  # langchain-core is optional; without it the class is still importable
     from langchain_core.callbacks import BaseCallbackHandler as _Base
 except Exception:  # pragma: no cover - depends on the environment
     _Base = object
-
-
-def _plain(value: Any) -> Any:
-    """Tool outputs may be ToolMessage objects; keep only the content."""
-    content = getattr(value, "content", value)
-    return clip(content if isinstance(content, str) else repr(content))
 
 
 class KivviqCallbackHandler(_Base):  # type: ignore[misc, valid-type]
@@ -45,31 +39,27 @@ class KivviqCallbackHandler(_Base):  # type: ignore[misc, valid-type]
         return self._run or get_current_run()
 
     def on_tool_start(self, serialized, input_str, *, run_id=None, **kwargs):
+        # Only the tool's name is taken. input_str is deliberately ignored.
         name = (serialized or {}).get("name") or kwargs.get("name") or "tool"
-        self._tools[run_id] = {"name": name, "input": clip(input_str), "t0": time.perf_counter()}
+        self._tools[run_id] = {"name": name, "epoch": time.time(), "perf": time.perf_counter()}
 
     def on_tool_end(self, output, *, run_id=None, **kwargs):
-        self._finish(run_id, output=_plain(output), error=None)
+        self._finish(run_id, error=None)
 
     def on_tool_error(self, error, *, run_id=None, **kwargs):
-        self._finish(run_id, output=None, error=error)
+        self._finish(run_id, error=error)
 
-    def _finish(self, run_id, output, error):
+    def _finish(self, run_id, error):
         info = self._tools.pop(run_id, None)
         run = self._active()
         if info is None or run is None:
             return
         try:
-            payload = {
-                "tool": info["name"],
-                "input": info["input"],
-                "output": output,
-                "duration_ms": int((time.perf_counter() - info["t0"]) * 1000),
-            }
-            if error is not None:
-                payload["error"] = f"{type(error).__name__}: {error}"
-            run._log_event(
-                event_type=EventType.TOOL_CALL, name=info["name"], payload=payload
+            run.record_tool_call(
+                tool_name=info["name"],
+                started_epoch=info["epoch"],
+                started_perf=info["perf"],
+                error=error,
             )
         except Exception as exc:
-            logger.debug("Kivviq: could not record tool call: %s", exc)
+            logger.debug("Kivviq: could not record tool call: %s", type(exc).__name__)

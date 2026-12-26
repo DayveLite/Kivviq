@@ -46,10 +46,12 @@ class KivviqHTTPClient:
     def post(
         self,
         path: str,
-        data: Dict[str, Any]
+        data: Dict[str, Any],
+        idempotent: bool = False,
     ) -> Optional[Dict]:
-        # POST is not retried because it may create duplicate resources.
-        return self._request_with_retry("POST", path, data)
+        # A POST is retried only when the caller says a repeat is harmless
+        # (telemetry batches carry event ids, so the server ignores repeats).
+        return self._request_with_retry("POST", path, data, idempotent=idempotent)
 
     def patch(
         self,
@@ -133,15 +135,16 @@ class KivviqHTTPClient:
         self,
         method: str,
         path: str,
-        data: Optional[Dict[str, Any]] = None
+        data: Optional[Dict[str, Any]] = None,
+        idempotent: bool = False,
     ) -> Optional[Dict]:
         """
-        Retry transient failures for GET and PATCH only.
-        POST requests always get one attempt.
+        Retry transient failures for GET and PATCH, and for POSTs the caller
+        marked idempotent. Other POSTs always get one attempt.
         """
         max_attempts = (
             MAX_RETRIES + 1
-            if method in ("GET", "PATCH")
+            if method in ("GET", "PATCH") or idempotent
             else 1
         )
 

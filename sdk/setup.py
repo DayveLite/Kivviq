@@ -3,7 +3,7 @@ from setuptools import setup, find_packages
 # Read version from VERSION file at root
 import os
 
-version = "0.2.0"
+version = "0.3.0"
 version_file = os.path.join(
     os.path.dirname(__file__), "..", "VERSION"
 )
@@ -75,6 +75,7 @@ setup(
         "dev": [
             "pytest>=7.4.0",
             "pytest-cov>=4.1.0",
+            "jsonschema>=4.0.0",
             "openai>=1.0.0",
         ],
     },
@@ -91,8 +92,7 @@ setup(
     ],
     project_urls={
         "Homepage": "https://kivviq.vercel.app",
-        "Source": "https://github.com/DayveLite/Kivviq",
-        "Issues": "https://github.com/DayveLite/Kivviq/issues",
+        "Documentation": "https://kivviq.vercel.app/instructions",
     },
     keywords=[
         "ai", "agents", "observability", "tracing", "llm", "debugging",
