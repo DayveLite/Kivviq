@@ -185,6 +185,7 @@ describe("categorizeException", () => {
   test("the message, args, cause and stack are never READ", () => {
     const touched: string[] = [];
     const err: any = new WeirdError("seed");
+    void err.stack; // Materialize the lazy stack before installing getters.
     for (const key of ["message", "stack", "cause", "args", "arguments", "toString", "valueOf"]) {
       Object.defineProperty(err, key, {
         configurable: true,
