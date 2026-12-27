@@ -153,4 +153,4 @@ Calls made through a supported provider package are recorded automatically. For 
 
 ## Full Documentation
 
-See the [instructions page](https://kivviq.vercel.app/instructions) for the complete reference.
+See the [SDK reference](../docs/SDK.md) and [quick start](../docs/QUICKSTART.md).
