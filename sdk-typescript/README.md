@@ -8,8 +8,6 @@ or returned. That is enforced in this SDK before anything leaves your app, and i
 
     npm install kivviq
 
-Node.js 18 or newer. The example below is an ES module, so top-level `await` works; in CommonJS, wrap it in an async function.
-
 ```ts
 import { Kivviq, wrapAnthropic, tool } from "kivviq";
 import Anthropic from "@anthropic-ai/sdk";
@@ -33,14 +31,11 @@ const agent = kivviq.trace("support-agent", async (question: string) => {
 });
 
 await agent("Where is order A1?");
-await kivviq.flush();
 ```
 
 `kivviq.trace(name, fn)` turns each call of `fn` into one run. It works for sync and async functions, always
 re-throws your own errors, and runs your function normally if Kivviq is unreachable. For a **sync** function the run
 is sent in the background, so call `await kivviq.flush()` before a short-lived process exits.
-
-For any provider without a wrapper, call `run.recordLlmCall({ provider, model, startedAt, tokensIn, tokensOut })` on a run from `kivviq.startRun(name)`.
 
 Wrappers: `wrapAnthropic`, `wrapOpenAI` (also DeepSeek, Mistral, Groq, Together, Fireworks, OpenRouter, xAI,
 Perplexity, Ollama and Azure OpenAI, recognised by base URL), `wrapGemini` (`@google/genai`).
@@ -81,8 +76,8 @@ inside a `tool(...)` function) are recorded as children of that tool's span.
 | `RETRY` | attempt, reason category, delay |
 
 Every event also carries ids, a timestamp, `sdk_name` (`typescript`) and `sdk_version`. The full contract is
-`schemas/telemetry-v1.schema.json` and
-the telemetry contract (`docs/TELEMETRY-CONTRACT.md` in the Kivviq repository).
+[`schemas/telemetry-v1.schema.json`](../schemas/telemetry-v1.schema.json) and
+[the telemetry contract](https://kivviq.vercel.app/instructions).
 
 ## What is never recorded
 
@@ -109,7 +104,7 @@ when `KIVVIQ_LOG=debug`, to stderr, and never include a value.
 | Option | Environment variable | Default |
 |---|---|---|
 | `apiKey` | `KIVVIQ_API_KEY` | required |
-| `backendUrl` | `KIVVIQ_BACKEND_URL` | Kivviq's hosted backend |
+| `backendUrl` | `KIVVIQ_BACKEND_URL` | `https://kivviq.ethiodeploy.app` |
 | `environment` | `KIVVIQ_ENVIRONMENT` | none |
 | `timeoutMs` | | 5000 |
 | `retryDelayMs` | | 500 |

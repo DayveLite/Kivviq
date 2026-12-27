@@ -1,21 +1,5 @@
 # Publishing Kivviq so people can install it normally
 
-## Current status
-
-All five SDKs are published at **0.3.0**. Earlier versions recorded content and have been handled like this:
-
-| Language | 0.3.0 tag | Older versions |
-|---|---|---|
-| Python | `py-v0.3.0` | 0.1.0 and 0.2.0 yanked on PyPI (pip no longer offers them) |
-| TypeScript | `npm-v0.3.0` | 0.1.0 and the test version `0.0.0-stage` deprecated on npm |
-| Go | `sdk-go/v0.3.0` | v0.1.0 can be retracted with a `retract` line in `sdk-go/go.mod`, released as v0.3.1 |
-| C# | `nuget-v0.3.0` | deprecate or unlist anything older on nuget.org |
-| Java | `java-v0.3.0` | Maven Central never removes a release, so 0.1.0 stays listed |
-
-Yanking and deprecating only hide a version from new installs. Nothing in a registry can be taken back from people who already downloaded it.
-
-The rest of this page is the reference for how each release works, and for setting up a secret again if one expires.
-
 After this, nobody needs GitHub to use Kivviq:
 
 | Language    | People will run                                   | Where it lives   |
@@ -46,9 +30,9 @@ To push a tag, in the terminal (inside your Kivviq folder):
 
 Then open the **Actions** tab and watch the "Release" run. Green tick = published.
 
-## 1. Python
+## 1. Python (new version 0.3.0)
 
-The backend accepts 0.3.0 batches at `/api/v1/telemetry/batch`, so a Python release is safe to publish.
+> **Stop. Do not push this tag yet.** Version 0.3.0 sends its events to a new address on the Kivviq backend (`/api/v1/telemetry/batch`). Until the backend has that address, every event from 0.3.0 would be refused. Release 0.3.0 only after the backend update is live and you have tested it. Do **not** release 0.2.0: it was never published, and its changes are inside 0.3.0.
 
 You already have a PyPI account and published 0.1.0.
 
@@ -69,8 +53,8 @@ You already have a PyPI account and published 0.1.0.
 
 No account and no secret. The tag is the release.
 
-1. Tag: `sdk-go/v0.3.0`
-2. Check (in a new folder with a Go project): `go get github.com/DayveLite/Kivviq/sdk-go@v0.3.0`
+1. Tag: `sdk-go/v0.1.0`
+2. Check (in a new folder with a Go project): `go get github.com/DayveLite/Kivviq/sdk-go@v0.1.0`
 
 ## 3. TypeScript (npm)
 
@@ -79,7 +63,7 @@ No account and no secret. The tag is the release.
 2. Make an account at npmjs.com and turn on two-factor login.
 3. Avatar -> **Access Tokens** -> **Generate New Token** -> a token that can publish. Copy it.
 4. GitHub secret name: `NPM_TOKEN`.
-5. Tag: `npm-v0.3.0`
+5. Tag: `npm-v0.1.0`
 6. Check: `npm install kivviq` in a new folder.
 
 ## 4. C# (NuGet)
@@ -88,7 +72,7 @@ No account and no secret. The tag is the release.
 2. Make an account at nuget.org (sign in with Microsoft).
 3. Username menu -> **API Keys** -> **Create**. Glob pattern: `Kivviq*`. Scope: Push. Copy it.
 4. GitHub secret name: `NUGET_API_KEY`.
-5. Tag: `nuget-v0.3.0`
+5. Tag: `nuget-v0.1.0`
 6. NuGet takes about 10 minutes to show the package after upload.
 
 ## 5. Java (Maven Central) - the hardest, do it last
@@ -107,10 +91,15 @@ No account and no secret. The tag is the release.
    The last command prints a long block of text. Copy all of it, including the BEGIN and END lines.
    GitHub secret `GPG_PRIVATE_KEY`: that block.
    GitHub secret `GPG_PASSPHRASE`: the password you chose for the key.
-5. Tag: `java-v0.3.0`
+5. Tag: `java-v0.1.0`
 6. Maven Central can take from 15 minutes to a couple of hours to show it.
+
+## After each one is live
+
+Tell me which are live. I will change the website from "From GitHub" to "Available" and
+swap the install instructions to the one-line commands.
 
 ## Releasing again later
 
-Change the version number everywhere it appears (Python: the `VERSION` file and `sdk/kivviq/__init__.py`; npm: `package.json` and `src/config.ts`; Java: `pom.xml` and `Event.java`; C#: `Kivviq.csproj` and `Config.cs`; Go: the tag),
+Change the version number (Python: the `VERSION` file; npm: `package.json`; Java: `pom.xml`; C#: pass the tag),
 merge it, then push a new tag with the new number. You can never upload the same version twice.

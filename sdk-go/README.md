@@ -5,30 +5,21 @@
 Version 0.3.0. Standard library only.
 
 ```go
-import kivviq "github.com/DayveLite/Kivviq/sdk-go"
-
 c, err := kivviq.New(kivviq.Options{}) // reads KIVVIQ_API_KEY, KIVVIQ_BACKEND_URL, KIVVIQ_ENVIRONMENT
 if err != nil { /* no API key */ }
-defer c.Close() // releases idle connections; Trace has already sent the run
 
 err = c.Trace(ctx, "support-agent", func(ctx context.Context, run *kivviq.Run) error {
-    // A tool call: only its name, duration and outcome are recorded.
-    if err := run.Tool(ctx, "web_search", func(ctx context.Context) error {
-        return search(ctx, query) // your code
-    }); err != nil {
+    return run.Tool(ctx, "web_search", func(ctx context.Context) error {
+        started := time.Now()
+        resp, err := callYourModel(ctx, prompt)          // your code; Kivviq never sees prompt or resp
+        run.LLMCall(ctx, kivviq.LLMCall{                 // counts and names only
+            Provider: "anthropic", Model: "claude-sonnet-5-5",
+            Start: started, Duration: time.Since(started),
+            TokensIn: kivviq.Int(resp.Usage.In), TokensOut: kivviq.Int(resp.Usage.Out),
+            StopReason: resp.StopReason, Err: err,
+        })
         return err
-    }
-
-    // A model call: names, timing and counts only.
-    started := time.Now()
-    resp, err := callYourModel(ctx, prompt) // your code; Kivviq never sees the prompt or the reply
-    run.LLMCall(ctx, kivviq.LLMCall{
-        Provider: "anthropic", Model: "claude-sonnet-5-5",
-        Start: started, Duration: time.Since(started),
-        TokensIn: kivviq.Int(resp.Usage.In), TokensOut: kivviq.Int(resp.Usage.Out), // your provider's field names
-        StopReason: resp.StopReason, Err: err,
     })
-    return err
 })
 ```
 
@@ -59,7 +50,7 @@ Operational metadata only:
 Prompts, system prompts, model responses, tool arguments, tool results, error and exception messages,
 retrieved documents, and arbitrary payloads. This is a permanent product rule, not a setting. There is no
 function in the package that accepts such content, no map or `any` parameter anywhere, and every value is
-checked against the rules in the telemetry contract (`docs/TELEMETRY-CONTRACT.md` in the Kivviq repository) before it leaves
+checked against the rules in [the telemetry contract](https://kivviq.vercel.app/instructions) before it leaves
 your process. Content is never collected and then redacted; it is never collected.
 
 Error handling in particular: Kivviq never calls `err.Error()`, never formats an error, and never reads an
