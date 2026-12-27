@@ -61,7 +61,7 @@ Operational metadata only:
 Prompts, system prompts, model responses, tool arguments, tool results, exception messages, retrieved
 documents, and arbitrary payloads. This is a permanent product rule, not a setting. There is no method in
 the package that accepts such content, no dictionary or `object` parameter anywhere, and every value is
-checked against the rules in [the telemetry contract](https://kivviq.vercel.app/instructions) before it leaves
+checked against the rules in the telemetry contract (`docs/TELEMETRY-CONTRACT.md` in the Kivviq repository) before it leaves
 your process. Content is never collected and then redacted; it is never collected.
 
 Names that are not plain labels (letters, digits and `_ . : / -`, up to 64 characters, and nothing that
