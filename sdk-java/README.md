@@ -11,6 +11,10 @@ See what your AI agent did, step by step, without Kivviq ever seeing what it sai
 ```
 
 ```java
+import dev.kivviq.Kivviq;
+import dev.kivviq.Run;
+
+// in a method that declares `throws Exception` (trace rethrows your checked exceptions)
 Kivviq k = Kivviq.builder()
         .apiKey(System.getenv("KIVVIQ_API_KEY"))   // or Kivviq.fromEnv()
         .environment("production")
@@ -23,9 +27,11 @@ String answer = k.trace("support-agent", () -> {
     String docs = run.tool("web_search", () -> search(query));
 
     // a model call: provider, model name, counts and stop reason. Never the text.
-    run.llmCall("anthropic", "claude-sonnet-5-5")
-       .tokensIn(usage.inputTokens()).tokensOut(usage.outputTokens())
-       .stopReason(reply.stopReason()).finish();       // or .fail(exception)
+    // Create it BEFORE calling the model: its duration runs from here to finish().
+    Run.LlmCall call = run.llmCall("anthropic", "claude-sonnet-5-5");
+    Reply reply = callYourModel(docs);                  // your code; Kivviq never sees the prompt or the reply
+    call.tokensIn(reply.inputTokens()).tokensOut(reply.outputTokens())
+        .stopReason(reply.stopReason()).finish();       // or .fail(exception)
 
     return reply.text();
 });
@@ -53,8 +59,8 @@ Operational metadata only, as typed events (`AGENT_START`, `AGENT_END`, `LLM_REQ
   code from a fixed list;
 - retry attempt number, reason category and delay.
 
-The full contract is [the telemetry contract](https://kivviq.vercel.app/instructions) and
-[schemas/telemetry-v1.schema.json](../schemas/telemetry-v1.schema.json).
+The full contract is the telemetry contract (`docs/TELEMETRY-CONTRACT.md` in the Kivviq repository) and
+`schemas/telemetry-v1.schema.json`.
 
 ## What is never recorded
 

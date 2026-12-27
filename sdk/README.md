@@ -27,15 +27,15 @@ pip install "kivviq[langchain]"   # adds tool calls from LangChain agents
 pip install "kivviq[all]"
 ```
 
-Other languages are on the way. They will be announced when they are published to their package registries.
+Kivviq also has SDKs for TypeScript, Go, Java and C#. They send the same data in the same format, so a trace looks the same whichever language your agent is written in. See the Kivviq repository README for all five.
 
 ## Quick Start
 
 ```python
 from kivviq import Kivviq
 
-# Initialize Kivviq
-kivviq = Kivviq(api_key="YOUR_KIVVIQ_API_KEY")
+# Initialize Kivviq (reads KIVVIQ_API_KEY when api_key is not given)
+kivviq = Kivviq(api_key="YOUR_KIVVIQ_API_KEY", environment="production")
 
 # Trace your agent
 @kivviq.trace
@@ -61,13 +61,15 @@ Kivviq supports the following configuration options:
 | Parameter | Description | Default |
 |---|---|---|
 | `api_key` | Your Kivviq API key | `KIVVIQ_API_KEY` environment variable |
-| `backend_url` | Kivviq backend URL | `https://kivviq.ethiodeploy.app` |
+| `backend_url` | Kivviq backend address. Only needed to point at a different backend. | `KIVVIQ_BACKEND_URL`, otherwise Kivviq's hosted backend |
+| `environment` | A plain label such as `production` | `KIVVIQ_ENVIRONMENT`, otherwise none |
 
 You can also configure these using environment variables:
 
 ```env
 KIVVIQ_API_KEY=your_api_key
-KIVVIQ_BACKEND_URL=https://kivviq.ethiodeploy.app
+KIVVIQ_ENVIRONMENT=production
+# KIVVIQ_BACKEND_URL=https://your-backend.example.com   (only to use a different backend)
 ```
 
 The SDK automatically loads environment variables from a `.env` file when available.
@@ -122,7 +124,7 @@ EventType.ERROR
 EventType.RETRY
 ```
 
-Each event has a fixed set of fields, described in the [telemetry contract](https://kivviq.vercel.app/instructions).
+Each event has a fixed set of fields, described in the telemetry contract (`docs/TELEMETRY-CONTRACT.md` in the Kivviq repository).
 
 ## Upgrading from 0.2.0 or earlier
 
@@ -144,6 +146,10 @@ Old code keeps running after the upgrade. The removed calls simply no longer sen
 - Events are buffered and sent in one batch when the run ends. Starting a run never waits on the network.
 - A failed batch is retried once. Every event has a unique id, so a repeat is harmless.
 - Instrumentation hooks are cleaned up after execution.
+
+## Recording a model call yourself
+
+Calls made through a supported provider package are recorded automatically. For anything else (a raw HTTP call, a custom model server), use `run.record_llm_call`. It accepts only a model name, timing, token counts and a stop reason. See the SDK reference for an example.
 
 ## Full Documentation
 

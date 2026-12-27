@@ -1,4 +1,6 @@
-# Kivviq Python SDK Reference
+# Kivviq Python SDK reference
+
+This page covers the Python SDK. The TypeScript, Go, Java and C# SDKs send the same data and have their own READMEs: [TypeScript](../sdk-typescript/README.md), [Go](../sdk-go/README.md), [Java](../sdk-java/README.md), [C# / .NET](../sdk-dotnet/README.md). For all five side by side, see the [quick start](QUICKSTART.md).
 
 The Kivviq Python SDK traces AI agent execution: model calls, tool calls, retries and errors.
 
@@ -55,11 +57,7 @@ kivviq = Kivviq(api_key="your_api_key")
 
 ### Backend URL
 
-The default backend is:
-
-`https://kivviq.ethiodeploy.app`
-
-To use a custom backend, set `KIVVIQ_BACKEND_URL`:
+By default the SDK sends to Kivviq's hosted backend. To use a different backend, set `KIVVIQ_BACKEND_URL`:
 
 ```bash
 export KIVVIQ_BACKEND_URL=https://your-backend.example.com
@@ -231,7 +229,7 @@ The exact fields are defined in the [telemetry contract](TELEMETRY-CONTRACT.md).
 
 ## Upgrading from 0.2.0 or earlier
 
-Version 0.3.0 removes everything that recorded content: `run.log()`, the `metadata` argument, `error_message`, and the `LLM_CALL`, `TOOL_CALL`, `USER_INPUT` and `OUTPUT` event types. Old code keeps running; the removed calls send nothing. Pass the exception with `run.end(status="error", error=exc)` instead of an error message. Versions 0.2.0 and earlier send content, which the Kivviq backend no longer accepts, so please upgrade.
+Version 0.3.0 removes everything that recorded content (0.1.0 and 0.2.0 both sent it): `run.log()`, the `metadata` argument, `error_message`, and the `LLM_CALL`, `TOOL_CALL`, `USER_INPUT` and `OUTPUT` event types. Old code keeps running; the removed calls send nothing. Pass the exception with `run.end(status="error", error=exc)` instead of an error message. Versions 0.2.0 and earlier send content, which the Kivviq backend no longer accepts, so please upgrade.
 
 ## Supported Integrations
 
